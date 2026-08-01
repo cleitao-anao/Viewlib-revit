@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HelixToolkit;
@@ -17,6 +18,7 @@ namespace ViewLIB.ViewModels
         // ─── Serviços ────────────────────────────────────────────────────────
         private readonly FolderScanService _folderScan = new();
         private readonly ModelLoaderService _modelLoader = new();
+        private readonly ThumbnailService _thumbnailService = new();
 
         // ─── HelixToolkit ─────────────────────────────────────────────────
         public IEffectsManager EffectsManager { get; } = new DefaultEffectsManager();
@@ -55,6 +57,18 @@ namespace ViewLIB.ViewModels
         [ObservableProperty]
         private bool _isUnsupportedFile = false;
 
+        // ─── Imagem do Modo Foto ──────────────────────────────────────────
+        [ObservableProperty]
+        private BitmapImage? _photoImage;
+
+        // ─── Referência ao Viewport (definida pelo code-behind) ───────────
+        private Viewport3DX? _viewport;
+
+        public void SetViewport(Viewport3DX viewport)
+        {
+            _viewport = viewport;
+        }
+
         // ─── Câmera ───────────────────────────────────────────────────────
         [ObservableProperty]
         private PerspectiveCamera _camera = new PerspectiveCamera
@@ -70,7 +84,6 @@ namespace ViewLIB.ViewModels
         [RelayCommand]
         private void OpenFolder()
         {
-            // WPF não tem FolderBrowserDialog moderno nativo — usamos o hack via OpenFileDialog
             var dialog = new OpenFolderDialog
             {
                 Title = "Selecione a pasta da biblioteca de componentes"
@@ -86,6 +99,12 @@ namespace ViewLIB.ViewModels
         private void ToggleMode()
         {
             Is3DMode = !Is3DMode;
+
+            // Ao alternar para Modo Foto, tenta carregar a thumbnail do cache
+            if (IsPhotoMode && SelectedFile != null)
+            {
+                LoadPhotoForCurrentFile();
+            }
         }
 
         [RelayCommand]
@@ -93,12 +112,40 @@ namespace ViewLIB.ViewModels
         {
             if (item == null) return;
             SelectedFile = item;
+            PhotoImage = null;
+
+            // Se for imagem, mostrar diretamente no modo foto
+            if (item.IsImage)
+            {
+                IsUnsupportedFile = false;
+                LoadImageFile(item);
+                return;
+            }
 
             if (!item.IsViewable)
             {
                 IsUnsupportedFile = true;
-                StatusMessage = $"'{item.Extension}' não pode ser visualizado diretamente. Converta para .glb primeiro.";
+                // Se tem thumbnail no cache, mostra mesmo assim
+                var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
+                if (cachedPath != null)
+                {
+                    item.ThumbnailPath = cachedPath;
+                    LoadPhotoForCurrentFile();
+                    Is3DMode = false;
+                    StatusMessage = $"'{item.Name}' — visualizando thumbnail em cache.";
+                }
+                else
+                {
+                    StatusMessage = $"'{item.Extension}' não pode ser visualizado diretamente. Converta para .glb primeiro.";
+                }
                 return;
+            }
+
+            // Verificar se já tem thumbnail em cache
+            var cached = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
+            if (cached != null)
+            {
+                item.ThumbnailPath = cached;
             }
 
             IsUnsupportedFile = false;
@@ -133,6 +180,12 @@ namespace ViewLIB.ViewModels
 
                 Is3DMode = true;
                 StatusMessage = $"{item.Name} — {rawMeshes.Count} mesh(es) carregado(s).";
+
+                // Geração automática de thumbnail (aguarda a renderização completar)
+                if (!_thumbnailService.HasCachedThumbnail(item.FullPath))
+                {
+                    _ = GenerateThumbnailAsync(item);
+                }
             }
             catch (Exception ex)
             {
@@ -143,6 +196,91 @@ namespace ViewLIB.ViewModels
                 IsLoading = false;
             }
         }
+
+        // ─── Geração automática de Thumbnail ──────────────────────────────
+
+        private async Task GenerateThumbnailAsync(FileItem item)
+        {
+            if (_viewport == null) return;
+
+            // Aguardar um pouco para o viewport renderizar o frame
+            await Task.Delay(800);
+
+            try
+            {
+                // Capturar bitmap do viewport
+                var renderBitmap = _viewport.RenderBitmap();
+                if (renderBitmap != null)
+                {
+                    _thumbnailService.SaveThumbnail(renderBitmap, item.FullPath);
+                    var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
+                    if (cachedPath != null)
+                    {
+                        item.ThumbnailPath = cachedPath;
+                        StatusMessage = $"{item.Name} — thumbnail gerado automaticamente.";
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[ThumbnailService] Erro ao gerar thumbnail: {ex.Message}");
+            }
+        }
+
+        // ─── Carregamento de imagens ──────────────────────────────────────
+
+        private void LoadImageFile(FileItem item)
+        {
+            try
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.UriSource = new Uri(item.FullPath);
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.EndInit();
+                bitmap.Freeze();
+
+                PhotoImage = bitmap;
+                Is3DMode = false;
+                StatusMessage = $"{item.Name} — imagem carregada.";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Erro ao carregar imagem: {ex.Message}";
+            }
+        }
+
+        private void LoadPhotoForCurrentFile()
+        {
+            if (SelectedFile == null) return;
+
+            // Tentar carregar do cache
+            var cachedPath = _thumbnailService.GetCachedThumbnailPath(SelectedFile.FullPath);
+            if (cachedPath != null)
+            {
+                try
+                {
+                    var bitmap = new BitmapImage();
+                    bitmap.BeginInit();
+                    bitmap.UriSource = new Uri(cachedPath);
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+
+                    PhotoImage = bitmap;
+                }
+                catch
+                {
+                    PhotoImage = null;
+                }
+            }
+            else
+            {
+                PhotoImage = null;
+            }
+        }
+
+        // ─── Geometria ────────────────────────────────────────────────────
 
         private static MeshGeometry3D BuildGeometry(ViewLIB.Services.RawMeshData raw)
         {
@@ -197,6 +335,9 @@ namespace ViewLIB.ViewModels
             StatusMessage = $"Escaneando {Path.GetFileName(path)}...";
             TreeItems = _folderScan.ScanRoot(path);
 
+            // Atribuir thumbnails em cache aos FileItems carregados
+            AssignCachedThumbnails(TreeItems);
+
             var count = TreeItems.Count;
             StatusMessage = count == 0
                 ? "Pasta vazia ou sem arquivos suportados."
@@ -204,6 +345,24 @@ namespace ViewLIB.ViewModels
 
             SceneModels.Clear();
             SelectedFile = null;
+            PhotoImage = null;
+        }
+
+        private void AssignCachedThumbnails(ObservableCollection<object> items)
+        {
+            foreach (var item in items)
+            {
+                if (item is FileItem fileItem)
+                {
+                    var cached = _thumbnailService.GetCachedThumbnailPath(fileItem.FullPath);
+                    if (cached != null)
+                        fileItem.ThumbnailPath = cached;
+                }
+                else if (item is FolderItem folder && folder.IsLoaded)
+                {
+                    AssignCachedThumbnails(folder.Children);
+                }
+            }
         }
     }
 }

@@ -389,17 +389,17 @@
                 <!-- Modo Foto -->
                 <Border Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"
                         Background="{StaticResource ViewportBg}">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <!-- Thumbnail se existir -->
-                        <Image Source="{Binding SelectedFile.ThumbnailPath}"
-                               MaxWidth="500" MaxHeight="400"
+                    <Grid>
+                        <!-- Imagem da foto / thumbnail -->
+                        <Image Source="{Binding PhotoImage}"
                                Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality">
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Margin="20">
                             <Image.Style>
                                 <Style TargetType="Image">
                                     <Setter Property="Visibility" Value="Visible"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedFile.ThumbnailPath}" Value="{x:Null}">
+                                        <DataTrigger Binding="{Binding PhotoImage}" Value="{x:Null}">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -407,12 +407,12 @@
                             </Image.Style>
                         </Image>
                         <!-- Sem thumbnail -->
-                        <StackPanel>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
                                     <Setter Property="Visibility" Value="Collapsed"/>
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedFile.ThumbnailPath}" Value="{x:Null}">
+                                        <DataTrigger Binding="{Binding PhotoImage}" Value="{x:Null}">
                                             <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -423,12 +423,12 @@
                                        Foreground="{StaticResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="15"
                                        HorizontalAlignment="Center"/>
-                            <TextBlock Text="Alterne para o modo 3D para visualizar o modelo"
+                            <TextBlock Text="Abra o arquivo no modo 3D primeiro para gerar a miniatura"
                                        Foreground="{StaticResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="12"
                                        HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Border>
 
             </Grid>
