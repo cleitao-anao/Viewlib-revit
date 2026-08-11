@@ -30,6 +30,21 @@ namespace ViewLIB.Models
 
         public bool IsImage { get; }
 
+        /// <summary>
+        /// Indica se o arquivo é favorito.
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(FavoriteIcon))]
+        private bool _isFavorite;
+
+        public string FavoriteIcon => IsFavorite ? "⭐" : "☆";
+
+        /// <summary>
+        /// Tags associadas ao arquivo.
+        /// </summary>
+        [ObservableProperty]
+        private List<string> _tags = new();
+
         private static readonly HashSet<string> ViewableExtensions =
             new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".rfa", ".rvt" };
 

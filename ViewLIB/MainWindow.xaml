@@ -6,8 +6,8 @@
         xmlns:models="clr-namespace:ViewLIB.Models"
         xmlns:conv="clr-namespace:ViewLIB.Converters"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
-        Title="ViewLIB" Height="680" Width="1100"
-        Background="#1A1A2E"
+        Title="ViewLIB" Height="720" Width="1200"
+        Background="#1A2E1A"
         WindowStartupLocation="CenterScreen">
 
     <Window.DataContext>
@@ -19,16 +19,19 @@
         <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
         <conv:FileExtensionToIconConverter x:Key="ExtToIcon" />
 
-        <!-- ── Cores base ─────────────────────────────────────────────── -->
-        <SolidColorBrush x:Key="SidebarBg"   Color="#12121F"/>
-        <SolidColorBrush x:Key="SidebarBorder" Color="#2A2A45"/>
-        <SolidColorBrush x:Key="AccentBlue"  Color="#4F7CFF"/>
-        <SolidColorBrush x:Key="AccentPurple" Color="#9B59B6"/>
-        <SolidColorBrush x:Key="TextPrimary" Color="#E8E8F0"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#7A7A9A"/>
-        <SolidColorBrush x:Key="ViewportBg"  Color="#0D0D1A"/>
-        <SolidColorBrush x:Key="HoverBg"     Color="#22223A"/>
-        <SolidColorBrush x:Key="SelectedBg"  Color="#2D3A6B"/>
+        <!-- ── Paleta Verde Pastel ─────────────────────────────────────── -->
+        <SolidColorBrush x:Key="SidebarBg"      Color="#0F1F0F"/>
+        <SolidColorBrush x:Key="SidebarBorder"   Color="#2A452A"/>
+        <SolidColorBrush x:Key="AccentGreen"     Color="#7BC89B"/>
+        <SolidColorBrush x:Key="AccentMint"      Color="#A8D5BA"/>
+        <SolidColorBrush x:Key="TextPrimary"     Color="#E8F0E8"/>
+        <SolidColorBrush x:Key="TextSecondary"   Color="#7A9A7A"/>
+        <SolidColorBrush x:Key="ViewportBg"      Color="#0A1A0A"/>
+        <SolidColorBrush x:Key="HoverBg"         Color="#1A3A1A"/>
+        <SolidColorBrush x:Key="SelectedBg"      Color="#2D5A3D"/>
+        <SolidColorBrush x:Key="SearchBg"        Color="#142814"/>
+        <SolidColorBrush x:Key="TagBg"           Color="#1E3E1E"/>
+        <SolidColorBrush x:Key="FavStarColor"    Color="#F5C842"/>
 
         <!-- ── Estilo TreeViewItem ──────────────────────────────────────── -->
         <Style x:Key="TreeItemStyle" TargetType="TreeViewItem">
@@ -49,7 +52,7 @@
                             <Border x:Name="Bd" Grid.Row="0"
                                     Background="{TemplateBinding Background}"
                                     Padding="{TemplateBinding Padding}"
-                                    CornerRadius="5" Margin="2,1">
+                                    CornerRadius="6" Margin="2,1">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="16"/>
@@ -113,11 +116,18 @@
 
         <!-- ── Template para FileItem ─────────────────────────────────────── -->
         <HierarchicalDataTemplate DataType="{x:Type models:FileItem}">
-            <StackPanel Orientation="Horizontal" Margin="2,1">
-                <TextBlock Text="{Binding Extension, Converter={StaticResource ExtToIcon}}"
+            <Grid Margin="2,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Extension, Converter={StaticResource ExtToIcon}}"
                            FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding Name}"
-                           FontSize="12" VerticalAlignment="Center">
+                <TextBlock Grid.Column="1" Text="{Binding Name}"
+                           FontSize="12" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
@@ -130,20 +140,49 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-            </StackPanel>
+                <!-- Botão de Favorito ⭐ -->
+                <Button Grid.Column="2"
+                        Content="{Binding FavoriteIcon}"
+                        FontSize="12"
+                        Background="Transparent" BorderThickness="0"
+                        Cursor="Hand" Padding="4,0"
+                        VerticalAlignment="Center"
+                        Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                        CommandParameter="{Binding}">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                    <Setter Property="Foreground" Value="{StaticResource FavStarColor}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Grid>
         </HierarchicalDataTemplate>
 
-        <!-- ── Botão padrão ───────────────────────────────────────────────── -->
+        <!-- ── Botão padrão verde ────────────────────────────────────────── -->
         <Style x:Key="PrimaryBtn" TargetType="Button">
             <Setter Property="Background">
                 <Setter.Value>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#4F7CFF" Offset="0"/>
-                        <GradientStop Color="#9B59B6" Offset="1"/>
+                        <GradientStop Color="#5DB87E" Offset="0"/>
+                        <GradientStop Color="#A8D5BA" Offset="1"/>
                     </LinearGradientBrush>
                 </Setter.Value>
             </Setter>
-            <Setter Property="Foreground"   Value="White"/>
+            <Setter Property="Foreground"   Value="#0F1F0F"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding"      Value="10,6"/>
             <Setter Property="FontFamily"   Value="Segoe UI Semibold"/>
@@ -170,15 +209,52 @@
         </Style>
 
         <Style x:Key="SecondaryBtn" TargetType="Button" BasedOn="{StaticResource PrimaryBtn}">
-            <Setter Property="Background" Value="#2A2A45"/>
+            <Setter Property="Background" Value="#2A452A"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        </Style>
+
+        <!-- ── Botão de Tag ──────────────────────────────────────────────── -->
+        <Style x:Key="TagBtn" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource TagBg}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentMint}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{StaticResource SidebarBorder}"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ── Tag ativa (aplicada) ──────────────────────────────────────── -->
+        <Style x:Key="ActiveTagBtn" TargetType="Button" BasedOn="{StaticResource TagBtn}">
+            <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource AccentGreen}"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentGreen}"/>
         </Style>
 
     </Window.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" MinWidth="180" MaxWidth="380"/>
+            <ColumnDefinition Width="280" MinWidth="200" MaxWidth="400"/>
             <ColumnDefinition Width="4"/>
             <!-- Splitter -->
             <ColumnDefinition Width="*"/>
@@ -191,6 +267,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>   <!-- Header -->
                 <RowDefinition Height="Auto"/>   <!-- Botão abrir -->
+                <RowDefinition Height="Auto"/>   <!-- Barra de Busca -->
+                <RowDefinition Height="Auto"/>   <!-- Filtro Favoritos -->
                 <RowDefinition Height="*"/>      <!-- TreeView -->
                 <RowDefinition Height="Auto"/>   <!-- Status bar -->
             </Grid.RowDefinitions>
@@ -198,10 +276,13 @@
             <!-- Logo / Título -->
             <Border Grid.Row="0" Padding="16,14,16,10">
                 <StackPanel>
-                    <TextBlock Text="VIEW  LIB"
-                               FontFamily="Segoe UI Black"
-                               FontSize="20"
-                               Foreground="White"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="👁️" FontSize="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="VIEW  LIB"
+                                   FontFamily="Segoe UI Black"
+                                   FontSize="20"
+                                   Foreground="{StaticResource AccentMint}"/>
+                    </StackPanel>
                     <TextBlock Text="CAD Component Viewer"
                                FontFamily="Segoe UI"
                                FontSize="10"
@@ -222,8 +303,68 @@
                         HorizontalAlignment="Stretch"/>
             </Border>
 
+            <!-- ── Barra de Busca ───────────────────────────────────────── -->
+            <Border Grid.Row="2" Padding="12,0,12,8"
+                    Visibility="{Binding HasRootFolder, Converter={StaticResource BoolToVis}}">
+                <Border Background="{StaticResource SearchBg}" CornerRadius="8"
+                        BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+                        Padding="8,5">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="🔍" FontSize="12"
+                                   VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox Grid.Column="1"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="Transparent"
+                                 Foreground="{StaticResource TextPrimary}"
+                                 CaretBrush="{StaticResource AccentGreen}"
+                                 BorderThickness="0"
+                                 FontFamily="Segoe UI" FontSize="12"
+                                 VerticalAlignment="Center"/>
+                        <Button Grid.Column="2"
+                                Content="✕" FontSize="10"
+                                Background="Transparent" BorderThickness="0"
+                                Foreground="{StaticResource TextSecondary}"
+                                Cursor="Hand" Padding="4,0"
+                                Command="{Binding ClearSearchCommand}"
+                                Visibility="{Binding SearchText.Length, Converter={StaticResource BoolToVis}}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+                </Border>
+            </Border>
+
+            <!-- ── Filtro Favoritos ──────────────────────────────────────── -->
+            <Border Grid.Row="3" Padding="12,0,12,6"
+                    Visibility="{Binding HasRootFolder, Converter={StaticResource BoolToVis}}">
+                <Button Command="{Binding ToggleFavoritesCommand}"
+                        HorizontalAlignment="Stretch">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryBtn}">
+                            <Setter Property="Content" Value="☆  Mostrar Favoritos"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowFavoritesOnly}" Value="True">
+                                    <Setter Property="Content" Value="⭐  Mostrando Favoritos"/>
+                                    <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </Border>
+
             <!-- Mensagem quando sem pasta -->
-            <Border Grid.Row="2"
+            <Border Grid.Row="4"
                     Visibility="{Binding HasRootFolder, Converter={StaticResource InvBoolToVis}}"
                     Padding="16">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -236,8 +377,9 @@
             </Border>
 
             <!-- TreeView com arquivos -->
-            <TreeView Grid.Row="2"
+            <TreeView Grid.Row="4"
                       x:Name="FileTree"
+                      TreeViewItem.Expanded="FileTree_Expanded"
                       Visibility="{Binding HasRootFolder, Converter={StaticResource BoolToVis}}"
                       ItemsSource="{Binding TreeItems}"
                       Background="Transparent"
@@ -255,7 +397,7 @@
             </TreeView>
 
             <!-- Status bar inferior -->
-            <Border Grid.Row="3" Background="#0C0C1A" Padding="10,6">
+            <Border Grid.Row="5" Background="#081A08" Padding="10,6">
                 <TextBlock Text="{Binding StatusMessage}"
                            Foreground="{StaticResource TextSecondary}"
                            FontSize="11" TextTrimming="CharacterEllipsis"
@@ -277,37 +419,123 @@
             </Grid.RowDefinitions>
 
             <!-- Toolbar superior -->
-            <Border Grid.Row="0" Background="#12121F" Padding="12,8"
+            <Border Grid.Row="0" Background="#0F1F0F" Padding="12,8"
                     BorderBrush="{StaticResource SidebarBorder}" BorderThickness="0,0,0,1">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
 
-                    <!-- Nome do arquivo selecionado -->
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedFile.Name, FallbackValue='Nenhum arquivo selecionado'}"
-                                   Foreground="{StaticResource TextPrimary}"
-                                   FontFamily="Segoe UI Semibold" FontSize="14"/>
-                        <TextBlock Text="{Binding SelectedFile.FullPath, FallbackValue=''}"
-                                   Foreground="{StaticResource TextSecondary}"
-                                   FontFamily="Segoe UI" FontSize="10"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
+                        <!-- Nome do arquivo selecionado -->
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SelectedFile.Name, FallbackValue='Nenhum arquivo selecionado'}"
+                                       Foreground="{StaticResource TextPrimary}"
+                                       FontFamily="Segoe UI Semibold" FontSize="14"/>
+                            <TextBlock Text="{Binding SelectedFile.FullPath, FallbackValue=''}"
+                                       Foreground="{StaticResource TextSecondary}"
+                                       FontFamily="Segoe UI" FontSize="10"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
 
-                    <!-- Botões de modo -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button Content="🧊  3D"
-                                Style="{StaticResource PrimaryBtn}"
-                                Command="{Binding ToggleModeCommand}"
-                                Margin="0,0,8,0"
-                                Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"/>
-                        <Button Content="🖼️  Foto"
-                                Style="{StaticResource SecondaryBtn}"
-                                Command="{Binding ToggleModeCommand}"
-                                Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"/>
-                    </StackPanel>
+                        <!-- Botões de modo -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button Content="🧊  3D"
+                                    Style="{StaticResource PrimaryBtn}"
+                                    Command="{Binding ToggleModeCommand}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"/>
+                            <Button Content="🖼️  Foto"
+                                    Style="{StaticResource SecondaryBtn}"
+                                    Command="{Binding ToggleModeCommand}"
+                                    Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ── Painel de Tags ──────────────────────────────── -->
+                    <Border Grid.Row="1" Margin="0,6,0,0">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFile}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🏷️" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <ItemsControl ItemsSource="{Binding AvailableTags}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding}"
+                                                Style="{StaticResource TagBtn}"
+                                                Command="{Binding DataContext.AddTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tags aplicadas ao arquivo atual -->
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding SelectedFileTags}" Margin="0,6,0,0">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedFile}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{StaticResource SelectedBg}"
+                                        BorderBrush="{StaticResource AccentGreen}"
+                                        BorderThickness="1" CornerRadius="10"
+                                        Padding="8,2" Margin="0,0,4,2">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}"
+                                                   Foreground="{StaticResource AccentGreen}"
+                                                   FontSize="11" VerticalAlignment="Center"/>
+                                        <Button Content="✕" FontSize="9"
+                                                Foreground="{StaticResource TextSecondary}"
+                                                Background="Transparent" BorderThickness="0"
+                                                Cursor="Hand" Margin="6,0,0,0"
+                                                Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border Background="Transparent">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
                 </Grid>
             </Border>
 
@@ -327,20 +555,40 @@
                         </Style>
                     </Border.Style>
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="👈" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                        <TextBlock Text="👁️" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,12"
+                                   Opacity="0.3"/>
                         <TextBlock Text="Selecione um arquivo na barra lateral"
                                    Foreground="{StaticResource TextSecondary}"
                                    FontFamily="Segoe UI" FontSize="16"/>
                     </StackPanel>
                 </Border>
 
-                <!-- Loading -->
+                <!-- Loading com animação de rotação -->
                 <Border Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"
                         Background="{StaticResource ViewportBg}">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="⏳" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                        <TextBlock x:Name="LoadingSpinner" Text="⟳" FontSize="42"
+                                   HorizontalAlignment="Center" Margin="0,0,0,12"
+                                   Foreground="{StaticResource AccentGreen}"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <RotateTransform x:Name="SpinnerRotation" Angle="0"/>
+                            </TextBlock.RenderTransform>
+                            <TextBlock.Triggers>
+                                <EventTrigger RoutedEvent="TextBlock.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="SpinnerRotation"
+                                                Storyboard.TargetProperty="Angle"
+                                                From="0" To="360" Duration="0:0:1"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </TextBlock.Triggers>
+                        </TextBlock>
                         <TextBlock Text="Carregando modelo..."
-                                   Foreground="{StaticResource AccentBlue}"
+                                   Foreground="{StaticResource AccentGreen}"
                                    FontFamily="Segoe UI" FontSize="15"/>
                     </StackPanel>
                 </Border>
@@ -351,13 +599,13 @@
                     Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"
                     EffectsManager="{Binding EffectsManager}"
                     Camera="{Binding Camera}"
-                    BackgroundColor="#0D0D1A"
+                    BackgroundColor="#0A1A0A"
                     ShowCoordinateSystem="True"
                     ShowFrameRate="False"
                     EnableSwapChainRendering="True">
 
                     <hx:DirectionalLight3D Direction="-1,-2,-1.5" Color="#FFFFFF"/>
-                    <hx:AmbientLight3D Color="#404060"/>
+                    <hx:AmbientLight3D Color="#405040"/>
 
                     <!-- Modelos carregados dinamicamente -->
                     <hx:ItemsModel3D ItemsSource="{Binding SceneModels}">
@@ -380,7 +628,7 @@
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="⚠️" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                         <TextBlock Text="{Binding StatusMessage}"
-                                   Foreground="#F39C12"
+                                   Foreground="#E8B84D"
                                    FontFamily="Segoe UI" FontSize="14"
                                    TextWrapping="Wrap" TextAlignment="Center"
                                    MaxWidth="400"/>

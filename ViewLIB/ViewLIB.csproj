@@ -6,6 +6,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <UseWPF>true</UseWPF>
+        <ApplicationIcon>Resources\viewlib.ico</ApplicationIcon>
     </PropertyGroup>
 
     <ItemGroup>
@@ -21,6 +22,10 @@
       <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
       <PackageReference Include="SharpGLTF.Core" Version="1.0.6" />
       <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Resource Include="Resources\viewlib.ico" />
     </ItemGroup>
 
 </Project>

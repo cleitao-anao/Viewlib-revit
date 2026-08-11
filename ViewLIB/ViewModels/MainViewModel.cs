@@ -19,6 +19,8 @@ namespace ViewLIB.ViewModels
         private readonly FolderScanService _folderScan = new();
         private readonly ModelLoaderService _modelLoader = new();
         private readonly ThumbnailService _thumbnailService = new();
+        private readonly FavoritesService _favoritesService = new();
+        private readonly TagsService _tagsService = new();
 
         // ─── HelixToolkit ─────────────────────────────────────────────────
         public IEffectsManager EffectsManager { get; } = new DefaultEffectsManager();
@@ -35,6 +37,8 @@ namespace ViewLIB.ViewModels
         private ObservableCollection<MeshGeometryModel3D> _sceneModels = new();
 
         // ─── Explorador de pastas ─────────────────────────────────────────
+        private ObservableCollection<object> _allTreeItems = new();
+
         [ObservableProperty]
         private ObservableCollection<object> _treeItems = new();
 
@@ -43,6 +47,16 @@ namespace ViewLIB.ViewModels
         private string? _rootFolderPath;
 
         public bool HasRootFolder => !string.IsNullOrEmpty(RootFolderPath);
+
+        // ─── Busca ────────────────────────────────────────────────────────
+        [ObservableProperty]
+        private string _searchText = string.Empty;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsShowingFavorites))]
+        private bool _showFavoritesOnly = false;
+
+        public bool IsShowingFavorites => ShowFavoritesOnly;
 
         // ─── Arquivo selecionado ──────────────────────────────────────────
         [ObservableProperty]
@@ -60,6 +74,13 @@ namespace ViewLIB.ViewModels
         // ─── Imagem do Modo Foto ──────────────────────────────────────────
         [ObservableProperty]
         private BitmapImage? _photoImage;
+
+        // ─── Tags ─────────────────────────────────────────────────────────
+        [ObservableProperty]
+        private ObservableCollection<string> _availableTags = new(TagsService.PredefinedTags);
+
+        [ObservableProperty]
+        private ObservableCollection<string> _selectedFileTags = new();
 
         // ─── Referência ao Viewport (definida pelo code-behind) ───────────
         private Viewport3DX? _viewport;
@@ -114,12 +135,17 @@ namespace ViewLIB.ViewModels
             if (selectedItem is FolderItem folder)
             {
                 folder.LoadChildren();
+                // Aplicar favoritos e tags aos novos filhos carregados
+                ApplyMetadataToItems(folder.Children);
                 return;
             }
 
             if (selectedItem is not FileItem item) return;
             SelectedFile = item;
             PhotoImage = null;
+
+            // Atualizar tags do arquivo selecionado
+            UpdateSelectedFileTags();
 
             // Se for imagem, mostrar diretamente no modo foto
             if (item.IsImage)
@@ -212,6 +238,112 @@ namespace ViewLIB.ViewModels
             {
                 IsLoading = false;
             }
+        }
+
+        // ─── Busca ────────────────────────────────────────────────────────
+
+        partial void OnSearchTextChanged(string value)
+        {
+            ApplyFilter();
+        }
+
+        [RelayCommand]
+        private void ClearSearch()
+        {
+            SearchText = string.Empty;
+        }
+
+        [RelayCommand]
+        private void ToggleFavorites()
+        {
+            ShowFavoritesOnly = !ShowFavoritesOnly;
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            if (string.IsNullOrWhiteSpace(SearchText) && !ShowFavoritesOnly)
+            {
+                TreeItems = _allTreeItems;
+                return;
+            }
+
+            var filtered = new ObservableCollection<object>();
+            FilterItems(_allTreeItems, filtered, SearchText.Trim(), ShowFavoritesOnly);
+            TreeItems = filtered;
+        }
+
+        private void FilterItems(ObservableCollection<object> source, ObservableCollection<object> target, string query, bool favOnly)
+        {
+            foreach (var item in source)
+            {
+                if (item is FileItem fileItem)
+                {
+                    bool matchesQuery = string.IsNullOrEmpty(query) || fileItem.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+                    bool matchesFav = !favOnly || fileItem.IsFavorite;
+                    if (matchesQuery && matchesFav)
+                        target.Add(fileItem);
+                }
+                else if (item is FolderItem folder)
+                {
+                    // Verificar os filhos recursivamente
+                    if (folder.IsLoaded)
+                    {
+                        var childResults = new ObservableCollection<object>();
+                        FilterItems(folder.Children, childResults, query, favOnly);
+                        if (childResults.Count > 0)
+                        {
+                            // Adicionar os resultados diretamente (flat search results)
+                            foreach (var child in childResults)
+                                target.Add(child);
+                        }
+                    }
+                    else if (string.IsNullOrEmpty(query) && !favOnly)
+                    {
+                        target.Add(folder);
+                    }
+                }
+            }
+        }
+
+        // ─── Favoritos ────────────────────────────────────────────────────
+
+        [RelayCommand]
+        private void ToggleFavorite(FileItem? item)
+        {
+            if (item == null) return;
+            _favoritesService.ToggleFavorite(item.FullPath);
+            item.IsFavorite = _favoritesService.IsFavorite(item.FullPath);
+        }
+
+        // ─── Tags ─────────────────────────────────────────────────────────
+
+        [RelayCommand]
+        private void AddTag(string? tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || SelectedFile == null) return;
+            _tagsService.AddTag(SelectedFile.FullPath, tag);
+            SelectedFile.Tags = _tagsService.GetTags(SelectedFile.FullPath);
+            UpdateSelectedFileTags();
+        }
+
+        [RelayCommand]
+        private void RemoveTag(string? tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag) || SelectedFile == null) return;
+            _tagsService.RemoveTag(SelectedFile.FullPath, tag);
+            SelectedFile.Tags = _tagsService.GetTags(SelectedFile.FullPath);
+            UpdateSelectedFileTags();
+        }
+
+        private void UpdateSelectedFileTags()
+        {
+            if (SelectedFile == null)
+            {
+                SelectedFileTags = new ObservableCollection<string>();
+                return;
+            }
+            SelectedFileTags = new ObservableCollection<string>(_tagsService.GetTags(SelectedFile.FullPath));
         }
 
         // ─── Geração automática de Thumbnail ──────────────────────────────
@@ -341,7 +473,9 @@ namespace ViewLIB.ViewModels
         [RelayCommand]
         private void ExpandFolder(FolderItem? folder)
         {
-            folder?.LoadChildren();
+            if (folder == null) return;
+            folder.LoadChildren();
+            ApplyMetadataToItems(folder.Children);
         }
 
         // ─── Lógica interna ───────────────────────────────────────────────
@@ -350,10 +484,12 @@ namespace ViewLIB.ViewModels
         {
             RootFolderPath = path;
             StatusMessage = $"Escaneando {Path.GetFileName(path)}...";
-            TreeItems = _folderScan.ScanRoot(path);
+            _allTreeItems = _folderScan.ScanRoot(path);
 
-            // Atribuir thumbnails em cache aos FileItems carregados
-            AssignCachedThumbnails(TreeItems);
+            // Atribuir thumbnails, favoritos e tags aos FileItems carregados
+            ApplyMetadataToItems(_allTreeItems);
+
+            TreeItems = _allTreeItems;
 
             var count = TreeItems.Count;
             StatusMessage = count == 0
@@ -363,9 +499,11 @@ namespace ViewLIB.ViewModels
             SceneModels.Clear();
             SelectedFile = null;
             PhotoImage = null;
+            SearchText = string.Empty;
+            ShowFavoritesOnly = false;
         }
 
-        private void AssignCachedThumbnails(ObservableCollection<object> items)
+        private void ApplyMetadataToItems(ObservableCollection<object> items)
         {
             foreach (var item in items)
             {
@@ -374,10 +512,13 @@ namespace ViewLIB.ViewModels
                     var cached = _thumbnailService.GetCachedThumbnailPath(fileItem.FullPath);
                     if (cached != null)
                         fileItem.ThumbnailPath = cached;
+
+                    fileItem.IsFavorite = _favoritesService.IsFavorite(fileItem.FullPath);
+                    fileItem.Tags = _tagsService.GetTags(fileItem.FullPath);
                 }
                 else if (item is FolderItem folder && folder.IsLoaded)
                 {
-                    AssignCachedThumbnails(folder.Children);
+                    ApplyMetadataToItems(folder.Children);
                 }
             }
         }

@@ -23,4 +23,16 @@ public partial class MainWindow : Window
             vm.SetViewport(Viewport);
         }
     }
+
+    private void FileTree_Expanded(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is System.Windows.Controls.TreeViewItem tvi && 
+            tvi.DataContext is ViewLIB.Models.FolderItem folder)
+        {
+            if (DataContext is MainViewModel vm)
+            {
+                vm.ExpandFolderCommand.Execute(folder);
+            }
+        }
+    }
 }
