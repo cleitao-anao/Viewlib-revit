@@ -345,19 +345,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Arquivo não suportado -->
-                <Border Visibility="{Binding IsUnsupportedFile, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource ViewportBg}">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <TextBlock Text="⚠️" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   Foreground="#F39C12"
-                                   FontFamily="Segoe UI" FontSize="14"
-                                   TextWrapping="Wrap" TextAlignment="Center"
-                                   MaxWidth="400"/>
-                    </StackPanel>
-                </Border>
-
                 <!-- Modo 3D: Viewport3DX -->
                 <hx:Viewport3DX
                     x:Name="Viewport"
@@ -385,6 +372,20 @@
                     </hx:ItemsModel3D>
 
                 </hx:Viewport3DX>
+
+                <!-- Arquivo não suportado (depois do viewport para ficar no topo) -->
+                <Border Visibility="{Binding IsUnsupportedFile, Converter={StaticResource BoolToVis}}"
+                        Background="{StaticResource ViewportBg}"
+                        Panel.ZIndex="10">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="⚠️" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Foreground="#F39C12"
+                                   FontFamily="Segoe UI" FontSize="14"
+                                   TextWrapping="Wrap" TextAlignment="Center"
+                                   MaxWidth="400"/>
+                    </StackPanel>
+                </Border>
 
                 <!-- Modo Foto -->
                 <Border Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"

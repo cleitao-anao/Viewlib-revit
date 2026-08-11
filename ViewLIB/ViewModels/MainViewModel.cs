@@ -108,9 +108,16 @@ namespace ViewLIB.ViewModels
         }
 
         [RelayCommand]
-        private async Task OpenFile(FileItem? item)
+        private async Task OpenFile(object? selectedItem)
         {
-            if (item == null) return;
+            // Se for uma pasta, expandir e sair
+            if (selectedItem is FolderItem folder)
+            {
+                folder.LoadChildren();
+                return;
+            }
+
+            if (selectedItem is not FileItem item) return;
             SelectedFile = item;
             PhotoImage = null;
 
@@ -124,6 +131,7 @@ namespace ViewLIB.ViewModels
 
             if (!item.IsViewable)
             {
+                Is3DMode = false;
                 IsUnsupportedFile = true;
                 // Se tem thumbnail no cache, mostra mesmo assim
                 var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
@@ -131,7 +139,6 @@ namespace ViewLIB.ViewModels
                 {
                     item.ThumbnailPath = cachedPath;
                     LoadPhotoForCurrentFile();
-                    Is3DMode = false;
                     StatusMessage = $"'{item.Name}' — visualizando thumbnail em cache.";
                 }
                 else
@@ -159,7 +166,17 @@ namespace ViewLIB.ViewModels
 
                 if (rawMeshes == null || rawMeshes.Count == 0)
                 {
-                    StatusMessage = $"Não foi possível carregar '{item.Name}'.";
+                    if (item.Extension.Equals(".rfa", StringComparison.OrdinalIgnoreCase) || item.Extension.Equals(".rvt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        StatusMessage = $"O modelo {item.Name} ainda não foi exportado pelo Add-in do Revit.";
+                    }
+                    else
+                    {
+                        StatusMessage = $"Não foi possível carregar '{item.Name}'.";
+                    }
+                    
+                    Is3DMode = false;
+                    IsUnsupportedFile = true;
                     return;
                 }
 

@@ -31,7 +31,7 @@ namespace ViewLIB.Models
         public bool IsImage { get; }
 
         private static readonly HashSet<string> ViewableExtensions =
-            new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj" };
+            new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".rfa", ".rvt" };
 
         private static readonly HashSet<string> KnownExtensions =
             new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".dwg", ".rvt", ".rfa", ".step", ".stp", ".fbx", ".3ds", ".dxf" };

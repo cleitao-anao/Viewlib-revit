@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using SharpGLTF.Schema2;
 
 namespace ViewLIB.Services
@@ -29,11 +31,40 @@ namespace ViewLIB.Services
             if (!File.Exists(filePath)) return null;
 
             var ext = Path.GetExtension(filePath).ToLowerInvariant();
+            
+            if (ext == ".rfa" || ext == ".rvt")
+            {
+                var cachedGlb = GetCachedModelPath(filePath);
+                if (cachedGlb != null && File.Exists(cachedGlb))
+                {
+                    return LoadGltf(cachedGlb);
+                }
+                return null;
+            }
+
             return ext switch
             {
                 ".glb" or ".gltf" => LoadGltf(filePath),
                 _ => null
             };
+        }
+
+        private string? GetCachedModelPath(string sourceFilePath)
+        {
+            if (string.IsNullOrEmpty(sourceFilePath)) return null;
+
+            using (var sha256 = SHA256.Create())
+            {
+                var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(sourceFilePath.ToLowerInvariant()));
+                var sb = new StringBuilder();
+                foreach (var b in hashBytes)
+                {
+                    sb.Append(b.ToString("x2"));
+                }
+                
+                string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "ModelCache");
+                return Path.Combine(cacheDir, $"{sb.ToString()}.glb");
+            }
         }
 
         private static List<RawMeshData>? LoadGltf(string filePath)
