@@ -22,8 +22,6 @@ namespace ViewLIB.ViewModels
         private readonly ThumbnailService _thumbnailService = new();
         private readonly FavoritesService _favoritesService = new();
         private readonly TagsService _tagsService = new();
-        private readonly DwgConversionService _dwgConversion = new();
-        private readonly DxfRenderService _dxfRenderer = new();
         private readonly FileSystemService _fileSystem = new();
 
         // ─── Modais (UI State) ───────────────────────────────────────────
@@ -55,14 +53,9 @@ namespace ViewLIB.ViewModels
         // ─── Modo de visualização ─────────────────────────────────────────
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
-        [NotifyPropertyChangedFor(nameof(Is2DMode))]
         private bool _is3DMode = true;
 
-        public bool IsPhotoMode => !Is3DMode && !Is2DMode;
-
-        [ObservableProperty]
-        [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
-        private bool _is2DMode = false;
+        public bool IsPhotoMode => !Is3DMode;
 
         /// <summary>
         /// Indica se o usuário prefere o modo foto ao abrir novos arquivos.
@@ -90,6 +83,9 @@ namespace ViewLIB.ViewModels
         private string _searchText = string.Empty;
 
         [ObservableProperty]
+        private bool _isTagFilterMenuOpen = false;
+
+        [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsShowingFavorites))]
         private bool _showFavoritesOnly = false;
 
@@ -111,10 +107,6 @@ namespace ViewLIB.ViewModels
         // ─── Imagem do Modo Foto ──────────────────────────────────────────
         [ObservableProperty]
         private System.Windows.Media.ImageSource? _photoImage;
-
-        // ─── Imagem do Modo 2D (DXF renderizado) ──────────────────────────
-        [ObservableProperty]
-        private ImageSource? _dxfImage;
 
         // ─── Tags ─────────────────────────────────────────────────────────
         [ObservableProperty]
@@ -188,6 +180,17 @@ namespace ViewLIB.ViewModels
         }
 
         [RelayCommand]
+        private void BeginCreateRootFolder()
+        {
+            if (string.IsNullOrEmpty(RootFolderPath)) return;
+            _contextItem = null;
+            _isCreatingFolder = true;
+            RenameModalTitle = "Nova Pasta na Raiz";
+            RenameInputText = "Nova Pasta";
+            IsRenameModalOpen = true;
+        }
+
+        [RelayCommand]
         private void ConfirmRenameOrCreate()
         {
             if (string.IsNullOrWhiteSpace(RenameInputText))
@@ -196,14 +199,27 @@ namespace ViewLIB.ViewModels
                 return;
             }
 
-            if (_isCreatingFolder && _contextItem is FolderItem parentFolder)
+            if (_isCreatingFolder)
             {
-                if (_fileSystem.CreateFolder(parentFolder.FullPath, RenameInputText, out string newPath, out string err))
+                string? targetPath = _contextItem is FolderItem parentFolder ? parentFolder.FullPath : RootFolderPath;
+                if (string.IsNullOrEmpty(targetPath))
+                {
+                    StatusMessage = "Erro ao criar pasta: caminho de destino inválido.";
+                    return;
+                }
+
+                if (_fileSystem.CreateFolder(targetPath, RenameInputText, out string newPath, out string err))
                 {
                     StatusMessage = $"Pasta '{RenameInputText}' criada com sucesso.";
-                    // Reload the specific folder to show new child
-                    parentFolder.LoadChildren(true);
-                    ApplyMetadataToItems(parentFolder.Children);
+                    if (_contextItem is FolderItem pf)
+                    {
+                        pf.LoadChildren(true);
+                        ApplyMetadataToItems(pf.Children);
+                    }
+                    else
+                    {
+                        LoadFolder(RootFolderPath!);
+                    }
                 }
                 else
                 {
@@ -216,11 +232,7 @@ namespace ViewLIB.ViewModels
                 if (_fileSystem.RenameFileOrFolder(currentPath, RenameInputText, out string newPath, out string err))
                 {
                     StatusMessage = $"Renomeado para '{RenameInputText}'.";
-                    _tagsService.RenameKey(currentPath, newPath);
-                    _favoritesService.RenameKey(currentPath, newPath);
-                    _thumbnailService.RenameCache(currentPath, newPath);
-                    _modelLoader.RenameCache(currentPath, newPath);
-                    _dwgConversion.RenameCache(currentPath, newPath);
+                    UpdateCachesAfterRename(currentPath, newPath);
                     
                     // Para simplificar, recarregamos a pasta pai da árvore
                     ReloadParentFolder(currentPath);
@@ -238,6 +250,21 @@ namespace ViewLIB.ViewModels
         private void CancelRename()
         {
             IsRenameModalOpen = false;
+        }
+
+        [RelayCommand]
+        private void BeginMove(object item)
+        {
+            var dialog = new OpenFolderDialog
+            {
+                Title = "Selecione a pasta de destino"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                string sourcePath = item is FileItem f ? f.FullPath : ((FolderItem)item).FullPath;
+                ProcessDragDropMove(sourcePath, dialog.FolderName);
+            }
         }
 
         [RelayCommand]
@@ -375,11 +402,7 @@ namespace ViewLIB.ViewModels
             if (_fileSystem.MoveItem(sourcePath, targetDirectoryPath, out string newPath, out string err))
             {
                 StatusMessage = "Item movido com sucesso.";
-                _tagsService.RenameKey(sourcePath, newPath);
-                _favoritesService.RenameKey(sourcePath, newPath);
-                _thumbnailService.RenameCache(sourcePath, newPath);
-                _modelLoader.RenameCache(sourcePath, newPath);
-                _dwgConversion.RenameCache(sourcePath, newPath);
+                UpdateCachesAfterRename(sourcePath, newPath);
 
                 // Recarrega a pasta antiga
                 ReloadParentFolder(sourcePath);
@@ -397,18 +420,41 @@ namespace ViewLIB.ViewModels
             }
         }
 
+        private void UpdateCachesAfterRename(string oldPath, string newPath)
+        {
+            RenameItemCaches(oldPath, newPath);
+
+            if (Directory.Exists(newPath))
+            {
+                try
+                {
+                    var allFiles = Directory.GetFiles(newPath, "*.*", SearchOption.AllDirectories);
+                    foreach (var newFilePath in allFiles)
+                    {
+                        var relativePath = newFilePath.Substring(newPath.Length);
+                        var oldFilePath = oldPath + relativePath;
+                        RenameItemCaches(oldFilePath, newFilePath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Erro ao atualizar caches recursivos: {ex.Message}");
+                }
+            }
+        }
+
+        private void RenameItemCaches(string oldPath, string newPath)
+        {
+            _tagsService.RenameKey(oldPath, newPath);
+            _favoritesService.RenameKey(oldPath, newPath);
+            _thumbnailService.RenameCache(oldPath, newPath);
+            _modelLoader.RenameCache(oldPath, newPath);
+        }
+
         [RelayCommand]
         private async Task ToggleMode()
         {
-            if (Is2DMode)
-            {
-                // Do 2D, volta pra foto
-                Is2DMode = false;
-                Is3DMode = false;
-                _preferPhotoMode = true;
-                if (SelectedFile != null) LoadPhotoForCurrentFile();
-            }
-            else if (Is3DMode)
+            if (Is3DMode)
             {
                 // Do 3D, vai pra foto
                 Is3DMode = false;
@@ -418,8 +464,8 @@ namespace ViewLIB.ViewModels
             else
             {
                 // Do foto, volta pro 3D
-                Is3DMode = true;
                 _preferPhotoMode = false;
+                Is3DMode = true;
 
                 // Carregar malhas 3D sob demanda caso tenham sido puladas no modo foto
                 if (SelectedFile != null && SceneModels.Count == 0 && SelectedFile.IsViewable)
@@ -444,7 +490,6 @@ namespace ViewLIB.ViewModels
             if (selectedItem is not FileItem item) return;
             SelectedFile = item;
             PhotoImage = null;
-            DxfImage = null;
 
             // Atualizar tags do arquivo selecionado
             UpdateSelectedFileTags();
@@ -453,23 +498,13 @@ namespace ViewLIB.ViewModels
             if (item.IsImage)
             {
                 IsUnsupportedFile = false;
-                Is2DMode = false;
                 LoadImageFile(item);
-                return;
-            }
-
-            // Se for arquivo CAD 2D (DWG/DXF)
-            if (item.Is2DFile)
-            {
-                IsUnsupportedFile = false;
-                await LoadDwgDxfAsync(item);
                 return;
             }
 
             if (!item.IsViewable)
             {
                 Is3DMode = false;
-                Is2DMode = false;
                 IsUnsupportedFile = true;
                 // Se tem thumbnail no cache, mostra mesmo assim
                 var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
@@ -481,7 +516,7 @@ namespace ViewLIB.ViewModels
                 }
                 else
                 {
-                    StatusMessage = $"'{item.Extension}' não pode ser visualizado diretamente. Converta para .glb primeiro.";
+                    StatusMessage = $"'{item.Extension}' não é suportado pelo visualizador.";
                 }
                 return;
             }
@@ -491,7 +526,6 @@ namespace ViewLIB.ViewModels
             {
                 IsUnsupportedFile = false;
                 Is3DMode = false;
-                Is2DMode = false;
                 StatusMessage = $"'{item.Name}' — modo foto.";
                 LoadPhotoForCurrentFile();
                 return;
@@ -506,7 +540,25 @@ namespace ViewLIB.ViewModels
             IsUnsupportedFile = false;
             IsLoading = true;
             StatusMessage = $"Carregando {item.Name}...";
-            SceneModels.Clear();
+
+            // Memória Otimização: Forçar liberação dos modelos 3D antigos
+            if (SceneModels.Count > 0)
+            {
+                foreach (var model in SceneModels)
+                {
+                    // Remover referências a geometria nativa SharpDX e materiais
+                    if (model.Geometry != null)
+                    {
+                        // Não há Dispose direto na base class no WPF toolkit com a mesma assinatura, mas remover refs ajuda o GC
+                        model.Geometry = null;
+                    }
+                    model.Material = null;
+                }
+                SceneModels.Clear();
+                // Força a coleta de lixo nas gerações gen 2 (grandes arrays e buffers)
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
 
             try
             {
@@ -573,6 +625,19 @@ namespace ViewLIB.ViewModels
         private void ClearSearch()
         {
             SearchText = string.Empty;
+        }
+
+        [RelayCommand]
+        private void ToggleTagFilterMenu()
+        {
+            IsTagFilterMenuOpen = !IsTagFilterMenuOpen;
+        }
+
+        [RelayCommand]
+        private void SetSearchText(string tag)
+        {
+            SearchText = tag;
+            IsTagFilterMenuOpen = false;
         }
 
         [RelayCommand]
@@ -693,73 +758,6 @@ namespace ViewLIB.ViewModels
             SelectedFileTags = new ObservableCollection<string>(_tagsService.GetTags(SelectedFile.FullPath));
         }
 
-        // ─── Pipeline DWG/DXF ─────────────────────────────────────────────
-
-        private async Task LoadDwgDxfAsync(FileItem item)
-        {
-            IsLoading = true;
-            Is3DMode = false;
-            Is2DMode = false;
-            StatusMessage = $"Carregando {item.Name}...";
-
-            try
-            {
-                string? dxfPath = null;
-
-                if (item.Extension.Equals(".dwg", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Verificar se o ODA File Converter está instalado
-                    if (!_dwgConversion.IsConverterInstalled())
-                    {
-                        IsLoading = false;
-                        IsUnsupportedFile = true;
-                        StatusMessage = "ODA File Converter não encontrado. Instale gratuitamente em: opendesign.com/guestfiles/oda_file_converter";
-                        return;
-                    }
-
-                    StatusMessage = $"Convertendo {item.Name} para DXF...";
-                    dxfPath = await _dwgConversion.ConvertAsync(item.FullPath);
-
-                    if (dxfPath == null)
-                    {
-                        IsLoading = false;
-                        IsUnsupportedFile = true;
-                        StatusMessage = $"Falha ao converter '{item.Name}'. Verifique se o ODA File Converter está funcionando.";
-                        return;
-                    }
-                }
-                else
-                {
-                    // Já é DXF, usar diretamente
-                    dxfPath = item.FullPath;
-                }
-
-                StatusMessage = $"Renderizando {item.Name}...";
-                var rendered = await Task.Run(() => _dxfRenderer.RenderDxf(dxfPath));
-
-                if (rendered != null)
-                {
-                    DxfImage = rendered;
-                    Is2DMode = true;
-                    StatusMessage = $"{item.Name} — desenho 2D carregado.";
-                }
-                else
-                {
-                    IsUnsupportedFile = true;
-                    StatusMessage = $"'{item.Name}' não contém entidades de desenho reconhecíveis.";
-                }
-            }
-            catch (Exception ex)
-            {
-                IsUnsupportedFile = true;
-                StatusMessage = $"Erro ao processar '{item.Name}': {ex.Message}";
-            }
-            finally
-            {
-                IsLoading = false;
-            }
-        }
-
         // ─── Troca automática para modo foto ─────────────────────────────
 
         private async Task SwitchToPhotoAfterRenderAsync(FileItem item)
@@ -786,7 +784,6 @@ namespace ViewLIB.ViewModels
 
             // Trocar para modo foto
             Is3DMode = false;
-            Is2DMode = false;
             LoadPhotoForCurrentFile();
         }
 

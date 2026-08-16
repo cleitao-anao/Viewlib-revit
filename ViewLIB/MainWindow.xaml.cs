@@ -122,4 +122,10 @@ public partial class MainWindow : Window
         // Previne que o clique dentro do modal feche ele (evento de clique no fundo escuro)
         e.Handled = true;
     }
+
+    // Reseta o pan/zoom quando seleciona um novo arquivo (mantido placeholder)
+    protected override void OnPropertyChanged(System.Windows.DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+    }
 }

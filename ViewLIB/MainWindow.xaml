@@ -42,6 +42,20 @@
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ScrollViewer>
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style TargetType="MenuItem">
@@ -163,6 +177,9 @@
                         <MenuItem Header="✏️ Renomear" 
                                   Command="{Binding PlacementTarget.Tag.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
+                        <MenuItem Header="➡️ Mover para" 
+                                  Command="{Binding PlacementTarget.Tag.BeginMoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"/>
                         <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="🗑️ Excluir" 
                                   Command="{Binding PlacementTarget.Tag.BeginDeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -193,6 +210,9 @@
                         <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="✏️ Renomear" 
                                   Command="{Binding PlacementTarget.Tag.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  CommandParameter="{Binding}"/>
+                        <MenuItem Header="➡️ Mover para" 
+                                  Command="{Binding PlacementTarget.Tag.BeginMoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
                         <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="🗑️ Excluir" 
@@ -428,23 +448,65 @@
                 </Border>
             </Border>
 
-            <!-- ── Filtro Favoritos ──────────────────────────────────────── -->
+            <!-- ── Filtros ──────────────────────────────────────── -->
             <Border Grid.Row="3" Padding="12,0,12,6"
                     Visibility="{Binding HasRootFolder, Converter={StaticResource BoolToVis}}">
-                <Button Command="{Binding ToggleFavoritesCommand}"
-                        HorizontalAlignment="Stretch">
-                    <Button.Style>
-                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryBtn}">
-                            <Setter Property="Content" Value="☆  Mostrar Favoritos"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowFavoritesOnly}" Value="True">
-                                    <Setter Property="Content" Value="⭐  Mostrando Favoritos"/>
-                                    <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0" Command="{Binding ToggleFavoritesCommand}"
+                            HorizontalAlignment="Stretch">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryBtn}">
+                                <Setter Property="Content" Value="☆ Favoritos"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowFavoritesOnly}" Value="True">
+                                        <Setter Property="Content" Value="⭐ Favoritos"/>
+                                        <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+
+                    <Grid Grid.Column="2">
+                        <Button Command="{Binding ToggleTagFilterMenuCommand}" HorizontalAlignment="Stretch">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryBtn}">
+                                    <Setter Property="Content" Value="🏷️ Filtrar Tags"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTagFilterMenuOpen}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Popup IsOpen="{Binding IsTagFilterMenuOpen}" StaysOpen="False" Placement="Bottom"
+                               VerticalOffset="4">
+                            <Border Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource SidebarBorder}" 
+                                    BorderThickness="1" CornerRadius="4" Padding="4" MaxHeight="200" MinWidth="130">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding AvailableTags}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding}" 
+                                                        Style="{StaticResource TagBtn}"
+                                                        Command="{Binding DataContext.SetSearchTextCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        HorizontalAlignment="Stretch" Margin="0,0,0,4"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </Grid>
             </Border>
 
             <!-- Mensagem quando sem pasta -->
@@ -473,6 +535,12 @@
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       AllowDrop="True"
                       PreviewMouseLeftButtonDown="FileTree_PreviewMouseLeftButtonDown">
+                <TreeView.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="📁 Nova Pasta na Raiz"
+                                  Command="{Binding DataContext.BeginCreateRootFolderCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"/>
+                    </ContextMenu>
+                </TreeView.ContextMenu>
                 <i:Interaction.Triggers>
                     <i:EventTrigger EventName="SelectedItemChanged">
                         <i:InvokeCommandAction Command="{Binding DataContext.OpenFileCommand,
@@ -536,16 +604,6 @@
                                     Command="{Binding ToggleModeCommand}"
                                     Margin="0,0,8,0"
                                     Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"/>
-                            <Button Content="🧊  3D"
-                                    Style="{StaticResource PrimaryBtn}"
-                                    Command="{Binding ToggleModeCommand}"
-                                    Margin="0,0,8,0"
-                                    Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"/>
-                            <Button Content="📐  2D"
-                                    Style="{StaticResource SecondaryBtn}"
-                                    Command="{Binding ToggleModeCommand}"
-                                    Margin="0,0,8,0"
-                                    Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"/>
                             <Button Content="🖼️  Foto"
                                     Style="{StaticResource SecondaryBtn}"
                                     Command="{Binding ToggleModeCommand}"
@@ -743,14 +801,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Modo 2D: Desenho DXF/DWG -->
-                <Border Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource ViewportBg}">
-                    <Image Source="{Binding DxfImage}"
-                           Stretch="Uniform"
-                           RenderOptions.BitmapScalingMode="HighQuality"
-                           Margin="10"/>
-                </Border>
+
 
                 <!-- Modo Foto: Thumbnail como ícone do explorador -->
                 <Border Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"

@@ -129,7 +129,7 @@ namespace ViewLIB.Services
                         var baseColor = primitive.Material?.FindChannel("BaseColor");
                         if (baseColor.HasValue)
                         {
-                            var c = baseColor.Value.Parameter;
+                            var c = baseColor.Value.Color;
                             r = c.X; g = c.Y; b = c.Z; a = c.W;
                         }
 
