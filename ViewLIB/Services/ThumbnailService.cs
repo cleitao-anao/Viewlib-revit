@@ -74,5 +74,24 @@ namespace ViewLIB.Services
                 encoder.Save(fileStream);
             }
         }
+
+        public void RenameCache(string oldSourceFilePath, string newSourceFilePath)
+        {
+            var oldCachePath = GetCachePath(oldSourceFilePath);
+            var newCachePath = GetCachePath(newSourceFilePath);
+
+            if (oldCachePath != null && newCachePath != null && File.Exists(oldCachePath))
+            {
+                try
+                {
+                    if (File.Exists(newCachePath))
+                    {
+                        File.Delete(newCachePath);
+                    }
+                    File.Move(oldCachePath, newCachePath);
+                }
+                catch { } // ignora erros de IO ao renomear thumbnail
+            }
+        }
     }
 }

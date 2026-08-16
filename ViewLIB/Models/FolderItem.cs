@@ -40,9 +40,9 @@ namespace ViewLIB.Models
         /// <summary>
         /// Carrega subpastas e arquivos suportados. Chamado ao expandir o nó.
         /// </summary>
-        public void LoadChildren()
+        public void LoadChildren(bool forceReload = false)
         {
-            if (_isLoaded) return;
+            if (_isLoaded && !forceReload) return;
             _isLoaded = true;
             Children.Clear();
 

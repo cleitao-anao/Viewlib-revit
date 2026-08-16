@@ -67,6 +67,22 @@ namespace ViewLIB.Services
             }
         }
 
+        public void RenameCache(string oldFilePath, string newFilePath)
+        {
+            var oldCachePath = GetCachedModelPath(oldFilePath);
+            var newCachePath = GetCachedModelPath(newFilePath);
+
+            if (oldCachePath != null && newCachePath != null && File.Exists(oldCachePath))
+            {
+                try
+                {
+                    if (File.Exists(newCachePath)) File.Delete(newCachePath);
+                    File.Move(oldCachePath, newCachePath);
+                }
+                catch { }
+            }
+        }
+
         private static List<RawMeshData>? LoadGltf(string filePath)
         {
             try

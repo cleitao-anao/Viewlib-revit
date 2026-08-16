@@ -24,6 +24,30 @@ namespace ViewLIB.ViewModels
         private readonly TagsService _tagsService = new();
         private readonly DwgConversionService _dwgConversion = new();
         private readonly DxfRenderService _dxfRenderer = new();
+        private readonly FileSystemService _fileSystem = new();
+
+        // ─── Modais (UI State) ───────────────────────────────────────────
+        [ObservableProperty]
+        private bool _isRenameModalOpen;
+        [ObservableProperty]
+        private string _renameModalTitle = string.Empty;
+        [ObservableProperty]
+        private string _renameInputText = string.Empty;
+        private object? _contextItem;
+        private bool _isCreatingFolder;
+
+        [ObservableProperty]
+        private bool _isTagsModalOpen;
+        private FileItem? _contextFileItemForTags;
+        [ObservableProperty]
+        private string _newTagInput = string.Empty;
+
+        [ObservableProperty]
+        private bool _isDeleteModalOpen;
+        [ObservableProperty]
+        private string _deleteModalTitle = string.Empty;
+        [ObservableProperty]
+        private string _deleteModalMessage = string.Empty;
 
         // ─── HelixToolkit ─────────────────────────────────────────────────
         public IEffectsManager EffectsManager { get; } = new DefaultEffectsManager();
@@ -39,6 +63,11 @@ namespace ViewLIB.ViewModels
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
         private bool _is2DMode = false;
+
+        /// <summary>
+        /// Indica se o usuário prefere o modo foto ao abrir novos arquivos.
+        /// </summary>
+        private bool _preferPhotoMode = false;
 
         // ─── Geometria carregada ──────────────────────────────────────────
         [ObservableProperty]
@@ -81,7 +110,7 @@ namespace ViewLIB.ViewModels
 
         // ─── Imagem do Modo Foto ──────────────────────────────────────────
         [ObservableProperty]
-        private BitmapImage? _photoImage;
+        private System.Windows.Media.ImageSource? _photoImage;
 
         // ─── Imagem do Modo 2D (DXF renderizado) ──────────────────────────
         [ObservableProperty]
@@ -128,26 +157,275 @@ namespace ViewLIB.ViewModels
             }
         }
 
+        // ─── Comandos de Contexto (Gerenciador de Arquivos) ────────────────
         [RelayCommand]
-        private void ToggleMode()
+        private void BeginRename(object item)
+        {
+            _contextItem = item;
+            _isCreatingFolder = false;
+            if (item is FileItem file)
+            {
+                RenameModalTitle = $"Renomear: {file.Name}";
+                RenameInputText = file.Name;
+                IsRenameModalOpen = true;
+            }
+            else if (item is FolderItem folder)
+            {
+                RenameModalTitle = $"Renomear: {folder.Name}";
+                RenameInputText = folder.Name;
+                IsRenameModalOpen = true;
+            }
+        }
+
+        [RelayCommand]
+        private void BeginCreateFolder(object item)
+        {
+            _contextItem = item;
+            _isCreatingFolder = true;
+            RenameModalTitle = "Nova Pasta";
+            RenameInputText = "Nova Pasta";
+            IsRenameModalOpen = true;
+        }
+
+        [RelayCommand]
+        private void ConfirmRenameOrCreate()
+        {
+            if (string.IsNullOrWhiteSpace(RenameInputText))
+            {
+                StatusMessage = "Nome não pode ser vazio.";
+                return;
+            }
+
+            if (_isCreatingFolder && _contextItem is FolderItem parentFolder)
+            {
+                if (_fileSystem.CreateFolder(parentFolder.FullPath, RenameInputText, out string newPath, out string err))
+                {
+                    StatusMessage = $"Pasta '{RenameInputText}' criada com sucesso.";
+                    // Reload the specific folder to show new child
+                    parentFolder.LoadChildren(true);
+                    ApplyMetadataToItems(parentFolder.Children);
+                }
+                else
+                {
+                    StatusMessage = $"Erro ao criar pasta: {err}";
+                }
+            }
+            else if (!_isCreatingFolder)
+            {
+                string currentPath = _contextItem is FileItem f ? f.FullPath : ((FolderItem)_contextItem!).FullPath;
+                if (_fileSystem.RenameFileOrFolder(currentPath, RenameInputText, out string newPath, out string err))
+                {
+                    StatusMessage = $"Renomeado para '{RenameInputText}'.";
+                    _tagsService.RenameKey(currentPath, newPath);
+                    _favoritesService.RenameKey(currentPath, newPath);
+                    _thumbnailService.RenameCache(currentPath, newPath);
+                    _modelLoader.RenameCache(currentPath, newPath);
+                    _dwgConversion.RenameCache(currentPath, newPath);
+                    
+                    // Para simplificar, recarregamos a pasta pai da árvore
+                    ReloadParentFolder(currentPath);
+                }
+                else
+                {
+                    StatusMessage = $"Erro ao renomear: {err}";
+                }
+            }
+
+            IsRenameModalOpen = false;
+        }
+
+        [RelayCommand]
+        private void CancelRename()
+        {
+            IsRenameModalOpen = false;
+        }
+
+        [RelayCommand]
+        private void BeginDelete(object item)
+        {
+            _contextItem = item;
+            string name = item is FileItem f ? f.Name : ((FolderItem)item).Name;
+            DeleteModalTitle = "Confirmar Exclusão";
+            DeleteModalMessage = $"Tem certeza que deseja excluir '{name}' permanentemente?";
+            IsDeleteModalOpen = true;
+        }
+
+        [RelayCommand]
+        private void CancelDelete()
+        {
+            IsDeleteModalOpen = false;
+        }
+
+        [RelayCommand]
+        private void ConfirmDelete()
+        {
+            if (_contextItem == null) return;
+
+            string path = _contextItem is FileItem f ? f.FullPath : ((FolderItem)_contextItem).FullPath;
+            if (_fileSystem.DeleteItem(path, out string err))
+            {
+                StatusMessage = $"Item excluído com sucesso.";
+                ReloadParentFolder(path);
+                if (SelectedFile != null && SelectedFile.FullPath == path)
+                {
+                    SelectedFile = null;
+                }
+            }
+            else
+            {
+                StatusMessage = $"Erro ao excluir: {err}";
+            }
+            IsDeleteModalOpen = false;
+        }
+
+        [RelayCommand]
+        private void OpenTagsModal(FileItem item)
+        {
+            _contextFileItemForTags = item;
+            // Atualiza tags disponíveis
+            var usedTags = _tagsService.GetAllUsedTags();
+            AvailableTags.Clear();
+            foreach (var tag in TagsService.PredefinedTags) AvailableTags.Add(tag);
+            foreach (var tag in usedTags)
+                if (!AvailableTags.Contains(tag)) AvailableTags.Add(tag);
+
+            UpdateSelectedFileTags(item);
+            IsTagsModalOpen = true;
+        }
+
+        [RelayCommand]
+        private void CloseTagsModal()
+        {
+            IsTagsModalOpen = false;
+            // Garante que o arquivo atualmente selecionado reflete as mudanças
+            if (SelectedFile != null && _contextFileItemForTags != null && SelectedFile.FullPath == _contextFileItemForTags.FullPath)
+            {
+                UpdateSelectedFileTags();
+            }
+        }
+
+        [RelayCommand]
+        private void AddNewTag()
+        {
+            if (string.IsNullOrWhiteSpace(NewTagInput) || _contextFileItemForTags == null) return;
+            _tagsService.AddTag(_contextFileItemForTags.FullPath, NewTagInput.Trim());
+            NewTagInput = string.Empty;
+            UpdateSelectedFileTags(_contextFileItemForTags);
+            
+            // Atualiza available tags
+            if (!AvailableTags.Contains(NewTagInput.Trim()))
+                AvailableTags.Add(NewTagInput.Trim());
+        }
+
+        // Add a helper for the modal to use
+        [RelayCommand]
+        private void ToggleTagForContextFile(string tag)
+        {
+            if (_contextFileItemForTags == null) return;
+            if (_tagsService.HasTag(_contextFileItemForTags.FullPath, tag))
+                _tagsService.RemoveTag(_contextFileItemForTags.FullPath, tag);
+            else
+                _tagsService.AddTag(_contextFileItemForTags.FullPath, tag);
+            
+            UpdateSelectedFileTags(_contextFileItemForTags);
+        }
+
+        private void ReloadParentFolder(string childPath)
+        {
+            var parentPath = Path.GetDirectoryName(childPath);
+            if (string.IsNullOrEmpty(parentPath)) return;
+
+            if (RootFolderPath != null && parentPath.Equals(RootFolderPath, StringComparison.OrdinalIgnoreCase))
+            {
+                LoadFolder(RootFolderPath);
+                return;
+            }
+
+            var parentFolder = FindFolderItem(TreeItems, parentPath);
+            if (parentFolder != null)
+            {
+                parentFolder.LoadChildren(true);
+                ApplyMetadataToItems(parentFolder.Children);
+            }
+            else
+            {
+                // Fallback recarrega tudo
+                if (RootFolderPath != null) LoadFolder(RootFolderPath);
+            }
+        }
+
+        private FolderItem? FindFolderItem(System.Collections.IEnumerable items, string targetPath)
+        {
+            foreach (var item in items)
+            {
+                if (item is FolderItem folder)
+                {
+                    if (folder.FullPath.Equals(targetPath, StringComparison.OrdinalIgnoreCase))
+                        return folder;
+                    
+                    var found = FindFolderItem(folder.Children, targetPath);
+                    if (found != null) return found;
+                }
+            }
+            return null;
+        }
+
+        public void ProcessDragDropMove(string sourcePath, string targetDirectoryPath)
+        {
+            if (_fileSystem.MoveItem(sourcePath, targetDirectoryPath, out string newPath, out string err))
+            {
+                StatusMessage = "Item movido com sucesso.";
+                _tagsService.RenameKey(sourcePath, newPath);
+                _favoritesService.RenameKey(sourcePath, newPath);
+                _thumbnailService.RenameCache(sourcePath, newPath);
+                _modelLoader.RenameCache(sourcePath, newPath);
+                _dwgConversion.RenameCache(sourcePath, newPath);
+
+                // Recarrega a pasta antiga
+                ReloadParentFolder(sourcePath);
+                // Recarrega a pasta nova
+                var targetFolder = FindFolderItem(TreeItems, targetDirectoryPath);
+                if (targetFolder != null)
+                {
+                    targetFolder.LoadChildren(true);
+                    ApplyMetadataToItems(targetFolder.Children);
+                }
+            }
+            else
+            {
+                StatusMessage = $"Falha ao mover: {err}";
+            }
+        }
+
+        [RelayCommand]
+        private async Task ToggleMode()
         {
             if (Is2DMode)
             {
                 // Do 2D, volta pra foto
                 Is2DMode = false;
                 Is3DMode = false;
+                _preferPhotoMode = true;
                 if (SelectedFile != null) LoadPhotoForCurrentFile();
             }
             else if (Is3DMode)
             {
                 // Do 3D, vai pra foto
                 Is3DMode = false;
+                _preferPhotoMode = true;
                 if (SelectedFile != null) LoadPhotoForCurrentFile();
             }
             else
             {
                 // Do foto, volta pro 3D
                 Is3DMode = true;
+                _preferPhotoMode = false;
+
+                // Carregar malhas 3D sob demanda caso tenham sido puladas no modo foto
+                if (SelectedFile != null && SceneModels.Count == 0 && SelectedFile.IsViewable)
+                {
+                    await Load3DMeshesAsync(SelectedFile);
+                }
             }
         }
 
@@ -208,13 +486,23 @@ namespace ViewLIB.ViewModels
                 return;
             }
 
-            // Verificar se já tem thumbnail em cache
-            var cached = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
-            if (cached != null)
+            // Se preferir modo foto, não perca tempo carregando 3D! Pule direto.
+            if (_preferPhotoMode)
             {
-                item.ThumbnailPath = cached;
+                IsUnsupportedFile = false;
+                Is3DMode = false;
+                Is2DMode = false;
+                StatusMessage = $"'{item.Name}' — modo foto.";
+                LoadPhotoForCurrentFile();
+                return;
             }
 
+            // Se prefere modo 3D, carregamos as malhas 3D agora
+            await Load3DMeshesAsync(item);
+        }
+
+        private async Task Load3DMeshesAsync(FileItem item)
+        {
             IsUnsupportedFile = false;
             IsLoading = true;
             StatusMessage = $"Carregando {item.Name}...";
@@ -255,14 +543,14 @@ namespace ViewLIB.ViewModels
                     });
                 }
 
-                Is3DMode = true;
-                StatusMessage = $"{item.Name} — {rawMeshes.Count} mesh(es) carregado(s).";
-
-                // Geração automática de thumbnail (aguarda a renderização completar)
+                // Geração automática de thumbnail (aguarda a renderização completar) se não existir cache
                 if (!_thumbnailService.HasCachedThumbnail(item.FullPath))
                 {
                     _ = GenerateThumbnailAsync(item);
                 }
+
+                Is3DMode = true;
+                StatusMessage = $"{item.Name} — {rawMeshes.Count} mesh(es) carregado(s).";
             }
             catch (Exception ex)
             {
@@ -313,13 +601,25 @@ namespace ViewLIB.ViewModels
             {
                 if (item is FileItem fileItem)
                 {
-                    bool matchesQuery = string.IsNullOrEmpty(query) || fileItem.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+                    bool matchesQuery = string.IsNullOrEmpty(query) || 
+                                        fileItem.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                                        fileItem.Tags.Any(t => t.Contains(query, StringComparison.OrdinalIgnoreCase));
+                                        
                     bool matchesFav = !favOnly || fileItem.IsFavorite;
                     if (matchesQuery && matchesFav)
                         target.Add(fileItem);
                 }
                 else if (item is FolderItem folder)
                 {
+                    bool hasFilter = !string.IsNullOrWhiteSpace(query) || favOnly;
+
+                    // Se estamos buscando ou filtrando favoritos, força o carregamento da pasta para encontrar os filhos
+                    if (!folder.IsLoaded && hasFilter)
+                    {
+                        folder.LoadChildren();
+                        ApplyMetadataToItems(folder.Children);
+                    }
+
                     // Verificar os filhos recursivamente
                     if (folder.IsLoaded)
                     {
@@ -332,7 +632,7 @@ namespace ViewLIB.ViewModels
                                 target.Add(child);
                         }
                     }
-                    else if (string.IsNullOrEmpty(query) && !favOnly)
+                    else if (!hasFilter)
                     {
                         target.Add(folder);
                     }
@@ -353,11 +653,24 @@ namespace ViewLIB.ViewModels
         // ─── Tags ─────────────────────────────────────────────────────────
 
         [RelayCommand]
+        private void UpdateSelectedFileTags(FileItem? specificItem = null)
+        {
+            var itemToUpdate = specificItem ?? SelectedFile;
+            SelectedFileTags.Clear();
+            if (itemToUpdate == null) return;
+
+            var tags = _tagsService.GetTags(itemToUpdate.FullPath);
+            foreach (var tag in tags)
+            {
+                SelectedFileTags.Add(tag);
+            }
+        }
+
+        [RelayCommand]
         private void AddTag(string? tag)
         {
             if (string.IsNullOrWhiteSpace(tag) || SelectedFile == null) return;
             _tagsService.AddTag(SelectedFile.FullPath, tag);
-            SelectedFile.Tags = _tagsService.GetTags(SelectedFile.FullPath);
             UpdateSelectedFileTags();
         }
 
@@ -447,6 +760,36 @@ namespace ViewLIB.ViewModels
             }
         }
 
+        // ─── Troca automática para modo foto ─────────────────────────────
+
+        private async Task SwitchToPhotoAfterRenderAsync(FileItem item)
+        {
+            // Aguardar a renderização 3D completar e o thumbnail ser gerado
+            await Task.Delay(1200);
+
+            // Tentar gerar thumbnail se não existir
+            if (_viewport != null && !_thumbnailService.HasCachedThumbnail(item.FullPath))
+            {
+                try
+                {
+                    var renderBitmap = _viewport.RenderBitmap();
+                    if (renderBitmap != null)
+                    {
+                        _thumbnailService.SaveThumbnail(renderBitmap, item.FullPath);
+                        var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
+                        if (cachedPath != null)
+                            item.ThumbnailPath = cachedPath;
+                    }
+                }
+                catch { }
+            }
+
+            // Trocar para modo foto
+            Is3DMode = false;
+            Is2DMode = false;
+            LoadPhotoForCurrentFile();
+        }
+
         // ─── Geração automática de Thumbnail ──────────────────────────────
 
         private async Task GenerateThumbnailAsync(FileItem item)
@@ -504,7 +847,15 @@ namespace ViewLIB.ViewModels
         {
             if (SelectedFile == null) return;
 
-            // Tentar carregar do cache
+            // 1) Tentar obter thumbnail nativa do Windows Shell (IShellItemImageFactory)
+            var shellThumb = ViewLIB.Services.WindowsThumbnailProvider.GetThumbnail(SelectedFile.FullPath, 256, 256);
+            if (shellThumb != null)
+            {
+                PhotoImage = shellThumb;
+                return;
+            }
+
+            // 2) Fallback: Tentar carregar do cache gerado pelo viewport 3D
             var cachedPath = _thumbnailService.GetCachedThumbnailPath(SelectedFile.FullPath);
             if (cachedPath != null)
             {

@@ -35,6 +35,17 @@ namespace ViewLIB.Services
             SetFavorite(fullPath, !IsFavorite(fullPath));
         }
 
+        public void RenameKey(string oldPath, string newPath)
+        {
+            var oldKey = oldPath.ToLowerInvariant();
+            if (_favorites.Contains(oldKey))
+            {
+                _favorites.Remove(oldKey);
+                _favorites.Add(newPath.ToLowerInvariant());
+                Save();
+            }
+        }
+
         public IReadOnlySet<string> GetAllFavorites() => _favorites;
 
         private HashSet<string> Load()

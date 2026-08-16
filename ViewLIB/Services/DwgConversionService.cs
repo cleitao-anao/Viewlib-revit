@@ -114,6 +114,22 @@ namespace ViewLIB.Services
             return Path.Combine(_cacheDir, $"{baseName}_{hashStr}.dxf");
         }
 
+        public void RenameCache(string oldPath, string newPath)
+        {
+            var oldCachePath = GetCachePath(oldPath);
+            var newCachePath = GetCachePath(newPath);
+
+            if (File.Exists(oldCachePath))
+            {
+                try
+                {
+                    if (File.Exists(newCachePath)) File.Delete(newCachePath);
+                    File.Move(oldCachePath, newCachePath);
+                }
+                catch { }
+            }
+        }
+
         /// <summary>
         /// Verifica se já existe um DXF em cache.
         /// </summary>

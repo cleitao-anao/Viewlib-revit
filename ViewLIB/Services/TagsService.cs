@@ -65,6 +65,17 @@ namespace ViewLIB.Services
             return _tags.Values.SelectMany(t => t).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t);
         }
 
+        public void RenameKey(string oldPath, string newPath)
+        {
+            var oldKey = oldPath.ToLowerInvariant();
+            if (_tags.TryGetValue(oldKey, out var tags))
+            {
+                _tags.Remove(oldKey);
+                _tags[newPath.ToLowerInvariant()] = tags;
+                Save();
+            }
+        }
+
         private Dictionary<string, List<string>> Load()
         {
             try
