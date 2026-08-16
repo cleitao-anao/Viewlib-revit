@@ -450,6 +450,16 @@
                                     Command="{Binding ToggleModeCommand}"
                                     Margin="0,0,8,0"
                                     Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"/>
+                            <Button Content="🧊  3D"
+                                    Style="{StaticResource PrimaryBtn}"
+                                    Command="{Binding ToggleModeCommand}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"/>
+                            <Button Content="📐  2D"
+                                    Style="{StaticResource SecondaryBtn}"
+                                    Command="{Binding ToggleModeCommand}"
+                                    Margin="0,0,8,0"
+                                    Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"/>
                             <Button Content="🖼️  Foto"
                                     Style="{StaticResource SecondaryBtn}"
                                     Command="{Binding ToggleModeCommand}"
@@ -604,8 +614,9 @@
                     ShowFrameRate="False"
                     EnableSwapChainRendering="True">
 
-                    <hx:DirectionalLight3D Direction="-1,-2,-1.5" Color="#FFFFFF"/>
-                    <hx:AmbientLight3D Color="#405040"/>
+                    <hx:DirectionalLight3D Direction="-1,-2,-1.5" Color="#909090"/>
+                    <hx:DirectionalLight3D Direction="1,1,1" Color="#707070"/>
+                    <hx:AmbientLight3D Color="#D0D0D0"/>
 
                     <!-- Modelos carregados dinamicamente -->
                     <hx:ItemsModel3D ItemsSource="{Binding SceneModels}">
@@ -614,7 +625,7 @@
                                 <hx:MeshGeometryModel3D
                                     Geometry="{Binding Geometry}"
                                     Material="{Binding Material}"
-                                    IsThrowingShadow="True"/>
+                                    IsThrowingShadow="False"/>
                             </DataTemplate>
                         </hx:ItemsModel3D.ItemTemplate>
                     </hx:ItemsModel3D>
@@ -633,6 +644,15 @@
                                    TextWrapping="Wrap" TextAlignment="Center"
                                    MaxWidth="400"/>
                     </StackPanel>
+                </Border>
+
+                <!-- Modo 2D: Desenho DXF/DWG -->
+                <Border Visibility="{Binding Is2DMode, Converter={StaticResource BoolToVis}}"
+                        Background="{StaticResource ViewportBg}">
+                    <Image Source="{Binding DxfImage}"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="10"/>
                 </Border>
 
                 <!-- Modo Foto -->

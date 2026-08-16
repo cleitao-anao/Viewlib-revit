@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -21,6 +22,8 @@ namespace ViewLIB.ViewModels
         private readonly ThumbnailService _thumbnailService = new();
         private readonly FavoritesService _favoritesService = new();
         private readonly TagsService _tagsService = new();
+        private readonly DwgConversionService _dwgConversion = new();
+        private readonly DxfRenderService _dxfRenderer = new();
 
         // ─── HelixToolkit ─────────────────────────────────────────────────
         public IEffectsManager EffectsManager { get; } = new DefaultEffectsManager();
@@ -28,9 +31,14 @@ namespace ViewLIB.ViewModels
         // ─── Modo de visualização ─────────────────────────────────────────
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
+        [NotifyPropertyChangedFor(nameof(Is2DMode))]
         private bool _is3DMode = true;
 
-        public bool IsPhotoMode => !Is3DMode;
+        public bool IsPhotoMode => !Is3DMode && !Is2DMode;
+
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
+        private bool _is2DMode = false;
 
         // ─── Geometria carregada ──────────────────────────────────────────
         [ObservableProperty]
@@ -74,6 +82,10 @@ namespace ViewLIB.ViewModels
         // ─── Imagem do Modo Foto ──────────────────────────────────────────
         [ObservableProperty]
         private BitmapImage? _photoImage;
+
+        // ─── Imagem do Modo 2D (DXF renderizado) ──────────────────────────
+        [ObservableProperty]
+        private ImageSource? _dxfImage;
 
         // ─── Tags ─────────────────────────────────────────────────────────
         [ObservableProperty]
@@ -119,12 +131,23 @@ namespace ViewLIB.ViewModels
         [RelayCommand]
         private void ToggleMode()
         {
-            Is3DMode = !Is3DMode;
-
-            // Ao alternar para Modo Foto, tenta carregar a thumbnail do cache
-            if (IsPhotoMode && SelectedFile != null)
+            if (Is2DMode)
             {
-                LoadPhotoForCurrentFile();
+                // Do 2D, volta pra foto
+                Is2DMode = false;
+                Is3DMode = false;
+                if (SelectedFile != null) LoadPhotoForCurrentFile();
+            }
+            else if (Is3DMode)
+            {
+                // Do 3D, vai pra foto
+                Is3DMode = false;
+                if (SelectedFile != null) LoadPhotoForCurrentFile();
+            }
+            else
+            {
+                // Do foto, volta pro 3D
+                Is3DMode = true;
             }
         }
 
@@ -143,6 +166,7 @@ namespace ViewLIB.ViewModels
             if (selectedItem is not FileItem item) return;
             SelectedFile = item;
             PhotoImage = null;
+            DxfImage = null;
 
             // Atualizar tags do arquivo selecionado
             UpdateSelectedFileTags();
@@ -151,13 +175,23 @@ namespace ViewLIB.ViewModels
             if (item.IsImage)
             {
                 IsUnsupportedFile = false;
+                Is2DMode = false;
                 LoadImageFile(item);
+                return;
+            }
+
+            // Se for arquivo CAD 2D (DWG/DXF)
+            if (item.Is2DFile)
+            {
+                IsUnsupportedFile = false;
+                await LoadDwgDxfAsync(item);
                 return;
             }
 
             if (!item.IsViewable)
             {
                 Is3DMode = false;
+                Is2DMode = false;
                 IsUnsupportedFile = true;
                 // Se tem thumbnail no cache, mostra mesmo assim
                 var cachedPath = _thumbnailService.GetCachedThumbnailPath(item.FullPath);
@@ -344,6 +378,73 @@ namespace ViewLIB.ViewModels
                 return;
             }
             SelectedFileTags = new ObservableCollection<string>(_tagsService.GetTags(SelectedFile.FullPath));
+        }
+
+        // ─── Pipeline DWG/DXF ─────────────────────────────────────────────
+
+        private async Task LoadDwgDxfAsync(FileItem item)
+        {
+            IsLoading = true;
+            Is3DMode = false;
+            Is2DMode = false;
+            StatusMessage = $"Carregando {item.Name}...";
+
+            try
+            {
+                string? dxfPath = null;
+
+                if (item.Extension.Equals(".dwg", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Verificar se o ODA File Converter está instalado
+                    if (!_dwgConversion.IsConverterInstalled())
+                    {
+                        IsLoading = false;
+                        IsUnsupportedFile = true;
+                        StatusMessage = "ODA File Converter não encontrado. Instale gratuitamente em: opendesign.com/guestfiles/oda_file_converter";
+                        return;
+                    }
+
+                    StatusMessage = $"Convertendo {item.Name} para DXF...";
+                    dxfPath = await _dwgConversion.ConvertAsync(item.FullPath);
+
+                    if (dxfPath == null)
+                    {
+                        IsLoading = false;
+                        IsUnsupportedFile = true;
+                        StatusMessage = $"Falha ao converter '{item.Name}'. Verifique se o ODA File Converter está funcionando.";
+                        return;
+                    }
+                }
+                else
+                {
+                    // Já é DXF, usar diretamente
+                    dxfPath = item.FullPath;
+                }
+
+                StatusMessage = $"Renderizando {item.Name}...";
+                var rendered = await Task.Run(() => _dxfRenderer.RenderDxf(dxfPath));
+
+                if (rendered != null)
+                {
+                    DxfImage = rendered;
+                    Is2DMode = true;
+                    StatusMessage = $"{item.Name} — desenho 2D carregado.";
+                }
+                else
+                {
+                    IsUnsupportedFile = true;
+                    StatusMessage = $"'{item.Name}' não contém entidades de desenho reconhecíveis.";
+                }
+            }
+            catch (Exception ex)
+            {
+                IsUnsupportedFile = true;
+                StatusMessage = $"Erro ao processar '{item.Name}': {ex.Message}";
+            }
+            finally
+            {
+                IsLoading = false;
+            }
         }
 
         // ─── Geração automática de Thumbnail ──────────────────────────────

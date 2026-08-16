@@ -31,6 +31,11 @@ namespace ViewLIB.Models
         public bool IsImage { get; }
 
         /// <summary>
+        /// Indica se o arquivo é um desenho CAD 2D (DWG/DXF).
+        /// </summary>
+        public bool Is2DFile { get; }
+
+        /// <summary>
         /// Indica se o arquivo é favorito.
         /// </summary>
         [ObservableProperty]
@@ -46,7 +51,10 @@ namespace ViewLIB.Models
         private List<string> _tags = new();
 
         private static readonly HashSet<string> ViewableExtensions =
-            new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".rfa", ".rvt" };
+            new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".rfa", ".rvt", ".dwg", ".dxf" };
+
+        private static readonly HashSet<string> CadDrawingExtensions =
+            new(StringComparer.OrdinalIgnoreCase) { ".dwg", ".dxf" };
 
         private static readonly HashSet<string> KnownExtensions =
             new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".dwg", ".rvt", ".rfa", ".step", ".stp", ".fbx", ".3ds", ".dxf" };
@@ -61,6 +69,7 @@ namespace ViewLIB.Models
             Extension = Path.GetExtension(fullPath);
             IsViewable = ViewableExtensions.Contains(Extension);
             IsImage = ImageExtensions.Contains(Extension);
+            Is2DFile = CadDrawingExtensions.Contains(Extension);
         }
 
         public static bool IsSupported(string filePath)
