@@ -1,0 +1,30 @@
+name: CI/CD ViewLIB
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+
+    - name: Restore dependencies
+      run: dotnet restore ViewLIB.sln
+
+    - name: Build
+      run: dotnet build ViewLIB.sln --configuration Release --no-restore
+
+    - name: Test
+      run: dotnet test ViewLIB.sln --configuration Release --no-build --verbosity normal

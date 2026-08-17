@@ -133,6 +133,51 @@ namespace ViewLIB.ViewModels
             FieldOfView = 60
         };
 
+        [RelayCommand]
+        private void ResetCamera()
+        {
+            // Restaura exatamente os valores iniciais da câmera
+            Camera.Position = new System.Windows.Media.Media3D.Point3D(5, 5, 5);
+            Camera.LookDirection = new System.Windows.Media.Media3D.Vector3D(-5, -5, -5);
+            Camera.UpDirection = new System.Windows.Media.Media3D.Vector3D(0, 1, 0);
+            Camera.FieldOfView = 60;
+        }
+
+        // ─── Temas ────────────────────────────────────────────────────────
+        public string[] AvailableThemes => ThemeManager.AvailableThemes;
+
+        private string _selectedTheme = ThemeManager.ThemeSystem;
+        public string SelectedTheme
+        {
+            get => _selectedTheme;
+            set
+            {
+                if (SetProperty(ref _selectedTheme, value))
+                {
+                    ThemeManager.ApplyTheme(value);
+                }
+            }
+        }
+
+        [RelayCommand]
+        private void ChangeTheme(string themeName)
+        {
+            SelectedTheme = themeName;
+        }
+
+        public MainViewModel()
+        {
+            ThemeManager.Initialize();
+            ThemeManager.ApplyTheme(SelectedTheme);
+
+            // Tenta carregar a última pasta aberta do cache
+            string lastFolder = AppSettings.GetLastOpenedFolder();
+            if (!string.IsNullOrEmpty(lastFolder) && System.IO.Directory.Exists(lastFolder))
+            {
+                LoadFolder(lastFolder);
+            }
+        }
+
         // ─── Comandos ─────────────────────────────────────────────────────
 
         [RelayCommand]
@@ -932,6 +977,7 @@ namespace ViewLIB.ViewModels
         private void LoadFolder(string path)
         {
             RootFolderPath = path;
+            AppSettings.SetLastOpenedFolder(path);
             StatusMessage = $"Escaneando {Path.GetFileName(path)}...";
             _allTreeItems = _folderScan.ScanRoot(path);
 

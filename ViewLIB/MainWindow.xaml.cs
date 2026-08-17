@@ -24,6 +24,11 @@ public partial class MainWindow : Window
         }
     }
 
+    // ─── Título de Janela Customizado ───────────────────────────────────────
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
     private void FileTree_Expanded(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is System.Windows.Controls.TreeViewItem tvi && 

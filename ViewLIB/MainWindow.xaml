@@ -7,38 +7,32 @@
         xmlns:conv="clr-namespace:ViewLIB.Converters"
         xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
         Title="ViewLIB" Height="720" Width="1200"
-        Background="#1A2E1A"
+        Background="{DynamicResource ViewportBg}"
         WindowStartupLocation="CenterScreen">
 
     <Window.DataContext>
         <vm:MainViewModel />
     </Window.DataContext>
 
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="32" 
+                      ResizeBorderThickness="{x:Static SystemParameters.WindowResizeBorderThickness}" 
+                      CornerRadius="0" 
+                      GlassFrameThickness="0" 
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <conv:InverseBoolToVisibilityConverter x:Key="InvBoolToVis" />
         <conv:FileExtensionToIconConverter x:Key="ExtToIcon" />
 
-        <!-- ── Paleta Verde Pastel ─────────────────────────────────────── -->
-        <SolidColorBrush x:Key="SidebarBg"      Color="#0F1F0F"/>
-        <SolidColorBrush x:Key="SidebarBorder"   Color="#2A452A"/>
-        <SolidColorBrush x:Key="AccentGreen"     Color="#7BC89B"/>
-        <SolidColorBrush x:Key="AccentMint"      Color="#A8D5BA"/>
-        <SolidColorBrush x:Key="TextPrimary"     Color="#E8F0E8"/>
-        <SolidColorBrush x:Key="TextSecondary"   Color="#7A9A7A"/>
-        <SolidColorBrush x:Key="ViewportBg"      Color="#0A1A0A"/>
-        <SolidColorBrush x:Key="HoverBg"         Color="#1A3A1A"/>
-        <SolidColorBrush x:Key="SelectedBg"      Color="#2D5A3D"/>
-        <SolidColorBrush x:Key="SearchBg"        Color="#142814"/>
-        <SolidColorBrush x:Key="TagBg"           Color="#1E3E1E"/>
-        <SolidColorBrush x:Key="FavStarColor"    Color="#F5C842"/>
-
         <!-- ── Estilos de ContextMenu ────────────────────────────────────── -->
         <Style TargetType="ContextMenu">
-            <Setter Property="Background" Value="{StaticResource SidebarBg}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource SidebarBorder}"/>
+            <Setter Property="Background" Value="{DynamicResource SidebarBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SidebarBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="2"/>
@@ -60,7 +54,7 @@
 
         <Style TargetType="MenuItem">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -77,11 +71,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="{StaticResource HoverBg}"/>
-                                <Setter Property="Foreground" Value="{StaticResource AccentMint}"/>
+                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource HoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentMint}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -91,7 +85,7 @@
 
         <!-- ── Estilo TreeViewItem ──────────────────────────────────────── -->
         <Style x:Key="TreeItemStyle" TargetType="TreeViewItem">
-            <Setter Property="Foreground"  Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Foreground"  Value="{DynamicResource TextPrimary}"/>
             <Setter Property="Background"  Value="Transparent"/>
             <Setter Property="Padding"     Value="4,3"/>
             <Setter Property="FontFamily"  Value="Segoe UI"/>
@@ -125,7 +119,7 @@
                                                   Focusable="False"
                                                   Visibility="{Binding HasItems, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BoolToVis}}">
                                         <TextBlock x:Name="Arrow" Text="▶"
-                                                   FontSize="9" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="9" Foreground="{DynamicResource TextSecondary}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </ToggleButton>
                                     <ContentPresenter Grid.Column="1"
@@ -144,14 +138,14 @@
                                 <Setter TargetName="Arrow"     Property="Text"       Value="▼"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource SelectedBg}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBg}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsSelected" Value="False"/>
                                     <Condition Property="IsMouseOver" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBg}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}"/>
                             </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -180,7 +174,7 @@
                         <MenuItem Header="➡️ Mover para" 
                                   Command="{Binding PlacementTarget.Tag.BeginMoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
-                        <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
+                        <Separator Background="{DynamicResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="🗑️ Excluir" 
                                   Command="{Binding PlacementTarget.Tag.BeginDeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}">
@@ -189,7 +183,7 @@
                 </StackPanel.ContextMenu>
                 <TextBlock Text="📁" FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding Name}"
-                           Foreground="{StaticResource TextPrimary}"
+                           Foreground="{DynamicResource TextPrimary}"
                            FontSize="13" VerticalAlignment="Center"/>
             </StackPanel>
         </HierarchicalDataTemplate>
@@ -207,14 +201,14 @@
                         <MenuItem Header="⭐ Alternar Favorito" 
                                   Command="{Binding PlacementTarget.Tag.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
-                        <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
+                        <Separator Background="{DynamicResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="✏️ Renomear" 
                                   Command="{Binding PlacementTarget.Tag.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
                         <MenuItem Header="➡️ Mover para" 
                                   Command="{Binding PlacementTarget.Tag.BeginMoveCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}"/>
-                        <Separator Background="{StaticResource SidebarBorder}" Margin="0,2"/>
+                        <Separator Background="{DynamicResource SidebarBorder}" Margin="0,2"/>
                         <MenuItem Header="🗑️ Excluir" 
                                   Command="{Binding PlacementTarget.Tag.BeginDeleteCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                   CommandParameter="{Binding}">
@@ -234,10 +228,10 @@
                            TextTrimming="CharacterEllipsis">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsViewable}" Value="False">
-                                    <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
                                     <Setter Property="FontStyle" Value="Italic"/>
                                 </DataTrigger>
                             </Style.Triggers>
@@ -255,7 +249,7 @@
                         CommandParameter="{Binding}">
                     <Button.Style>
                         <Style TargetType="Button">
-                            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="Button">
@@ -267,7 +261,7 @@
                             </Setter>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource FavStarColor}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource FavStarColor}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -278,15 +272,8 @@
 
         <!-- ── Botão padrão verde ────────────────────────────────────────── -->
         <Style x:Key="PrimaryBtn" TargetType="Button">
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#5DB87E" Offset="0"/>
-                        <GradientStop Color="#A8D5BA" Offset="1"/>
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Foreground"   Value="#0F1F0F"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryGradient}"/>
+            <Setter Property="Foreground"   Value="{DynamicResource TextPrimary}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding"      Value="10,6"/>
             <Setter Property="FontFamily"   Value="Segoe UI Semibold"/>
@@ -313,16 +300,16 @@
         </Style>
 
         <Style x:Key="SecondaryBtn" TargetType="Button" BasedOn="{StaticResource PrimaryBtn}">
-            <Setter Property="Background" Value="#2A452A"/>
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource SidebarBorder}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         </Style>
 
         <!-- ── Botão de Tag ──────────────────────────────────────────────── -->
         <Style x:Key="TagBtn" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource TagBg}"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentMint}"/>
+            <Setter Property="Background" Value="{DynamicResource TagBg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentMint}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="{StaticResource SidebarBorder}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SidebarBorder}"/>
             <Setter Property="Padding" Value="8,3"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="11"/>
@@ -339,7 +326,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                <Setter Property="Background" Value="{DynamicResource SelectedBg}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -349,25 +336,132 @@
 
         <!-- ── Tag ativa (aplicada) ──────────────────────────────────────── -->
         <Style x:Key="ActiveTagBtn" TargetType="Button" BasedOn="{StaticResource TagBtn}">
-            <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource AccentGreen}"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentGreen}"/>
+            <Setter Property="Background" Value="{DynamicResource SelectedBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentGreen}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentGreen}"/>
+        </Style>
+
+        <!-- ── Botões da Barra de Título ─────────────────────────────────── -->
+        <Style x:Key="TitleBarBtn" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets, Segoe UI Symbol, Segoe UI"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarToggleBtn" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarCloseBtn" TargetType="Button" BasedOn="{StaticResource TitleBarBtn}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#E81123"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
     </Window.Resources>
 
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="280" MinWidth="200" MaxWidth="400"/>
-            <ColumnDefinition Width="4"/>
-            <!-- Splitter -->
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <!-- ════════════════════════════════════════════════════════════════
-             COLUNA ESQUERDA — SIDEBAR / EXPLORADOR
-        ════════════════════════════════════════════════════════════════ -->
-        <Grid Grid.Column="0" Background="{StaticResource SidebarBg}">
+        <!-- ── Barra de Título Customizada ───────────────────────────────── -->
+        <Grid Grid.Row="0" Background="{DynamicResource SidebarBg}" WindowChrome.IsHitTestVisibleInChrome="False">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0">
+                <TextBlock Text="👁" Foreground="{DynamicResource AccentGreen}" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <TextBlock Text="VIEW LIB" Foreground="{DynamicResource TextPrimary}" FontWeight="Black" FontSize="11" VerticalAlignment="Center" Margin="0,1,0,0"/>
+            </StackPanel>
+            
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+                <ToggleButton x:Name="ThemeToggle" Content="Temas" Style="{DynamicResource TitleBarToggleBtn}" Width="60" Height="26" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                <Popup IsOpen="{Binding IsChecked, ElementName=ThemeToggle}" StaysOpen="False" PlacementTarget="{Binding ElementName=ThemeToggle}" Placement="Bottom">
+                    <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="4" Padding="4" MinWidth="120">
+                        <ItemsControl ItemsSource="{Binding AvailableThemes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding}" Command="{Binding DataContext.ChangeThemeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{DynamicResource TagBtn}" Margin="0,2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+
+                <Button Content="&#xE921;" Click="Minimize_Click" Style="{DynamicResource TitleBarBtn}"/>
+                <Button Content="&#xE922;" Click="Maximize_Click" Style="{DynamicResource TitleBarBtn}"/>
+                <Button Content="&#xE8BB;" Click="Close_Click" Style="{DynamicResource TitleBarCloseBtn}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ── Layout Principal ──────────────────────────────────────────── -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" MinWidth="200" MaxWidth="400"/>
+                <ColumnDefinition Width="4"/>
+                <!-- Splitter -->
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ════════════════════════════════════════════════════════════════
+                 COLUNA ESQUERDA — SIDEBAR / EXPLORADOR
+            ════════════════════════════════════════════════════════════════ -->
+            <Grid Grid.Column="0" Background="{DynamicResource SidebarBg}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>   <!-- Header -->
                 <RowDefinition Height="Auto"/>   <!-- Botão abrir -->
@@ -381,28 +475,28 @@
             <Border Grid.Row="0" Padding="16,14,16,10">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="👁️" FontSize="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="👁️" Foreground="{DynamicResource AccentGreen}" FontSize="22" Margin="0,0,8,0" VerticalAlignment="Center"/>
                         <TextBlock Text="VIEW  LIB"
                                    FontFamily="Segoe UI Black"
                                    FontSize="20"
-                                   Foreground="{StaticResource AccentMint}"/>
+                                   Foreground="{DynamicResource AccentMint}"/>
                     </StackPanel>
                     <TextBlock Text="CAD Component Viewer"
                                FontFamily="Segoe UI"
                                FontSize="10"
-                               Foreground="{StaticResource TextSecondary}"
+                               Foreground="{DynamicResource TextSecondary}"
                                Margin="1,2,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Separador -->
             <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1"
-                    Background="{StaticResource SidebarBorder}" Margin="0,0,0,0"/>
+                    Background="{DynamicResource SidebarBorder}" Margin="0,0,0,0"/>
 
             <!-- Botão Abrir Pasta -->
             <Border Grid.Row="1" Padding="12,10">
                 <Button Content="📂  Abrir Pasta"
-                        Style="{StaticResource PrimaryBtn}"
+                        Style="{DynamicResource PrimaryBtn}"
                         Command="{Binding OpenFolderCommand}"
                         HorizontalAlignment="Stretch"/>
             </Border>
@@ -410,8 +504,8 @@
             <!-- ── Barra de Busca ───────────────────────────────────────── -->
             <Border Grid.Row="2" Padding="12,0,12,8"
                     Visibility="{Binding HasRootFolder, Converter={StaticResource BoolToVis}}">
-                <Border Background="{StaticResource SearchBg}" CornerRadius="8"
-                        BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+                <Border Background="{DynamicResource SearchBg}" CornerRadius="8"
+                        BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                         Padding="8,5">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -419,20 +513,20 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="🔍" FontSize="12"
+                        <TextBlock Grid.Column="0" Text="🔍" Foreground="{DynamicResource AccentGreen}" FontSize="12"
                                    VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBox Grid.Column="1"
                                  Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                                  Background="Transparent"
-                                 Foreground="{StaticResource TextPrimary}"
-                                 CaretBrush="{StaticResource AccentGreen}"
+                                 Foreground="{DynamicResource TextPrimary}"
+                                 CaretBrush="{DynamicResource AccentGreen}"
                                  BorderThickness="0"
                                  FontFamily="Segoe UI" FontSize="12"
                                  VerticalAlignment="Center"/>
                         <Button Grid.Column="2"
                                 Content="✕" FontSize="10"
                                 Background="Transparent" BorderThickness="0"
-                                Foreground="{StaticResource TextSecondary}"
+                                Foreground="{DynamicResource TextSecondary}"
                                 Cursor="Hand" Padding="4,0"
                                 Command="{Binding ClearSearchCommand}"
                                 Visibility="{Binding SearchText.Length, Converter={StaticResource BoolToVis}}">
@@ -466,7 +560,7 @@
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ShowFavoritesOnly}" Value="True">
                                         <Setter Property="Content" Value="⭐ Favoritos"/>
-                                        <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                        <Setter Property="Background" Value="{DynamicResource SelectedBg}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -480,7 +574,7 @@
                                     <Setter Property="Content" Value="🏷️ Filtrar Tags"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsTagFilterMenuOpen}" Value="True">
-                                            <Setter Property="Background" Value="{StaticResource SelectedBg}"/>
+                                            <Setter Property="Background" Value="{DynamicResource SelectedBg}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -488,14 +582,14 @@
                         </Button>
                         <Popup IsOpen="{Binding IsTagFilterMenuOpen}" StaysOpen="False" Placement="Bottom"
                                VerticalOffset="4">
-                            <Border Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource SidebarBorder}" 
+                            <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource SidebarBorder}" 
                                     BorderThickness="1" CornerRadius="4" Padding="4" MaxHeight="200" MinWidth="130">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding AvailableTags}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Button Content="{Binding}" 
-                                                        Style="{StaticResource TagBtn}"
+                                                        Style="{DynamicResource TagBtn}"
                                                         Command="{Binding DataContext.SetSearchTextCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
                                                         HorizontalAlignment="Stretch" Margin="0,0,0,4"/>
@@ -514,9 +608,9 @@
                     Visibility="{Binding HasRootFolder, Converter={StaticResource InvBoolToVis}}"
                     Padding="16">
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <TextBlock Text="🗂️" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                    <TextBlock Text="🗂️" Foreground="{DynamicResource AccentGreen}" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                     <TextBlock Text="Abra uma pasta com seus componentes CAD"
-                               Foreground="{StaticResource TextSecondary}"
+                               Foreground="{DynamicResource TextSecondary}"
                                FontSize="12" TextWrapping="Wrap"
                                TextAlignment="Center"/>
                 </StackPanel>
@@ -531,7 +625,7 @@
                       Background="Transparent"
                       BorderThickness="0"
                       Padding="6,4"
-                      ItemContainerStyle="{StaticResource TreeItemStyle}"
+                      ItemContainerStyle="{DynamicResource TreeItemStyle}"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                       AllowDrop="True"
                       PreviewMouseLeftButtonDown="FileTree_PreviewMouseLeftButtonDown">
@@ -551,9 +645,9 @@
             </TreeView>
 
             <!-- Status bar inferior -->
-            <Border Grid.Row="5" Background="#081A08" Padding="10,6">
+            <Border Grid.Row="5" Background="{DynamicResource SearchBg}" Padding="10,6">
                 <TextBlock Text="{Binding StatusMessage}"
-                           Foreground="{StaticResource TextSecondary}"
+                           Foreground="{DynamicResource TextSecondary}"
                            FontSize="11" TextTrimming="CharacterEllipsis"
                            FontFamily="Segoe UI"/>
             </Border>
@@ -561,20 +655,20 @@
 
         <!-- GridSplitter -->
         <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch"
-                      Background="{StaticResource SidebarBorder}" Cursor="SizeWE"/>
+                      Background="{DynamicResource SidebarBorder}" Cursor="SizeWE"/>
 
         <!-- ════════════════════════════════════════════════════════════════
              COLUNA DIREITA — VIEWPORT
         ════════════════════════════════════════════════════════════════ -->
-        <Grid Grid.Column="2" Background="{StaticResource ViewportBg}">
+        <Grid Grid.Column="2" Background="{DynamicResource ViewportBg}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>  <!-- Toolbar -->
                 <RowDefinition Height="*"/>     <!-- Conteúdo -->
             </Grid.RowDefinitions>
 
             <!-- Toolbar superior -->
-            <Border Grid.Row="0" Background="#0F1F0F" Padding="12,8"
-                    BorderBrush="{StaticResource SidebarBorder}" BorderThickness="0,0,0,1">
+            <Border Grid.Row="0" Background="{DynamicResource SidebarBg}" Padding="12,8"
+                    BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -589,10 +683,10 @@
                         <!-- Nome do arquivo selecionado -->
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding SelectedFile.Name, FallbackValue='Nenhum arquivo selecionado'}"
-                                       Foreground="{StaticResource TextPrimary}"
+                                       Foreground="{DynamicResource TextPrimary}"
                                        FontFamily="Segoe UI Semibold" FontSize="14"/>
                             <TextBlock Text="{Binding SelectedFile.FullPath, FallbackValue=''}"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="10"
                                        TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
@@ -600,12 +694,12 @@
                         <!-- Botões de modo -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                             <Button Content="🧊  3D"
-                                    Style="{StaticResource PrimaryBtn}"
+                                    Style="{DynamicResource PrimaryBtn}"
                                     Command="{Binding ToggleModeCommand}"
                                     Margin="0,0,8,0"
                                     Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVis}}"/>
                             <Button Content="🖼️  Foto"
-                                    Style="{StaticResource SecondaryBtn}"
+                                    Style="{DynamicResource SecondaryBtn}"
                                     Command="{Binding ToggleModeCommand}"
                                     Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
@@ -625,7 +719,7 @@
                         </Border.Style>
                         
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🏷️" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="🏷️" Foreground="{DynamicResource AccentGreen}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             
                             <!-- Tags aplicadas ao arquivo atual -->
                             <ItemsControl ItemsSource="{Binding SelectedFileTags}" Margin="0,0,8,0">
@@ -636,16 +730,16 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource SelectedBg}"
-                                                BorderBrush="{StaticResource AccentGreen}"
+                                        <Border Background="{DynamicResource SelectedBg}"
+                                                BorderBrush="{DynamicResource AccentGreen}"
                                                 BorderThickness="1" CornerRadius="10"
                                                 Padding="8,2" Margin="0,0,4,0">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding}"
-                                                           Foreground="{StaticResource AccentGreen}"
+                                                           Foreground="{DynamicResource AccentGreen}"
                                                            FontSize="11" VerticalAlignment="Center"/>
                                                 <Button Content="✕" FontSize="9"
-                                                        Foreground="{StaticResource TextSecondary}"
+                                                        Foreground="{DynamicResource TextSecondary}"
                                                         Background="Transparent" BorderThickness="0"
                                                         Cursor="Hand" Margin="6,0,0,0"
                                                         Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -675,7 +769,7 @@
 
                             <!-- Botão + (Adicionar nova Tag) -->
                             <Button Content="+"
-                                    Style="{StaticResource TagBtn}"
+                                    Style="{DynamicResource TagBtn}"
                                     ToolTip="Gerenciar Tags"
                                     Command="{Binding OpenTagsModalCommand}"
                                     CommandParameter="{Binding SelectedFile}"/>
@@ -704,18 +798,32 @@
                         <TextBlock Text="👁️" FontSize="64" HorizontalAlignment="Center" Margin="0,0,0,12"
                                    Opacity="0.3"/>
                         <TextBlock Text="Selecione um arquivo na barra lateral"
-                                   Foreground="{StaticResource TextSecondary}"
+                                   Foreground="{DynamicResource TextSecondary}"
                                    FontFamily="Segoe UI" FontSize="16"/>
                     </StackPanel>
                 </Border>
 
+                <!-- Float Controls para 3D -->
+                <StackPanel Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"
+                            HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Margin="16,0,0,16" Panel.ZIndex="5">
+                    
+                    <Button Content="⟲ Centralizar" 
+                            Command="{Binding ResetCameraCommand}"
+                            Style="{DynamicResource SecondaryBtn}"
+                            ToolTip="Redefinir e centralizar a câmera no modelo"
+                            Padding="8,4" FontSize="11"
+                            Background="{DynamicResource SearchBg}"
+                            Foreground="{DynamicResource TextPrimary}"/>
+                </StackPanel>
+
                 <!-- Loading com animação de rotação -->
                 <Border Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource ViewportBg}">
+                        Background="{DynamicResource ViewportBg}" Panel.ZIndex="1000">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock x:Name="LoadingSpinner" Text="⟳" FontSize="42"
                                    HorizontalAlignment="Center" Margin="0,0,0,12"
-                                   Foreground="{StaticResource AccentGreen}"
+                                   Foreground="{DynamicResource AccentGreen}"
                                    RenderTransformOrigin="0.5,0.5">
                             <TextBlock.RenderTransform>
                                 <RotateTransform x:Name="SpinnerRotation" Angle="0"/>
@@ -734,7 +842,7 @@
                             </TextBlock.Triggers>
                         </TextBlock>
                         <TextBlock Text="Carregando modelo..."
-                                   Foreground="{StaticResource AccentGreen}"
+                                   Foreground="{DynamicResource AccentGreen}"
                                    FontFamily="Segoe UI" FontSize="15"/>
                     </StackPanel>
                 </Border>
@@ -744,7 +852,7 @@
                     Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"
                     EffectsManager="{Binding EffectsManager}"
                     Camera="{Binding Camera}"
-                    BackgroundColor="#0A1A0A"
+                    BackgroundColor="{DynamicResource ViewportBgColor}"
                     ShowCoordinateSystem="True"
                     ShowViewCube="False"
                     ShowFrameRate="False"
@@ -772,24 +880,24 @@
                 <Border Visibility="{Binding Is3DMode, Converter={StaticResource BoolToVis}}"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
                         Margin="0,0,16,16"
-                        Background="#CC0A1A0A"
+                        Background="{DynamicResource ViewportBg}"
                         CornerRadius="8" Padding="12,8"
                         Panel.ZIndex="5">
                     <StackPanel>
                         <TextBlock Text="Navegação 3D" FontSize="11" FontWeight="SemiBold"
-                                   Foreground="{StaticResource AccentGreen}" Margin="0,0,0,6"/>
+                                   Foreground="{DynamicResource AccentGreen}" Margin="0,0,0,6"/>
                         <TextBlock Text="🖱️ Botão direito → Rotacionar" FontSize="10"
-                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                   Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,3"/>
                         <TextBlock Text="🖱️ Botão do meio → Mover" FontSize="10"
-                                   Foreground="{StaticResource TextSecondary}" Margin="0,0,0,3"/>
+                                   Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,3"/>
                         <TextBlock Text="⚙️ Scroll → Zoom" FontSize="10"
-                                   Foreground="{StaticResource TextSecondary}"/>
+                                   Foreground="{DynamicResource TextSecondary}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Arquivo não suportado (depois do viewport para ficar no topo) -->
                 <Border Visibility="{Binding IsUnsupportedFile, Converter={StaticResource BoolToVis}}"
-                        Background="{StaticResource ViewportBg}"
+                        Background="{DynamicResource ViewportBg}"
                         Panel.ZIndex="10">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock Text="⚠️" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
@@ -812,7 +920,7 @@
 
 
                 
-                        Background="{StaticResource ViewportBg}">
+                        Background="{DynamicResource ViewportBg}">
                     <Grid>
                         <!-- Imagem grande central (Fundo) -->
                         <Image Source="{Binding PhotoImage}"
@@ -834,8 +942,8 @@
                         <!-- Thumbnail no canto superior esquerdo (Frente) -->
                         <!--<Border HorizontalAlignment="Left" VerticalAlignment="Top"
                                 Margin="24,24,0,0"
-                                Background="#1A2E1A"
-                                BorderBrush="#2A4A2A" BorderThickness="1"
+                                Background="{DynamicResource SidebarBg}"
+                                BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                                 CornerRadius="6" Padding="8"
                                 MaxWidth="200" MaxHeight="220"
                                 Panel.ZIndex="5">
@@ -850,14 +958,14 @@
                                 </Style>
                             </Border.Style>
                             <StackPanel>
-                                <Border Background="#0D1A0D" CornerRadius="4" Padding="6">
+                                <Border Background="{DynamicResource SearchBg}" CornerRadius="4" Padding="6">
                                     <Image Source="{Binding PhotoImage}"
                                            Stretch="Uniform"
                                            RenderOptions.BitmapScalingMode="HighQuality"
                                            MaxHeight="150" MaxWidth="180"/>
                                 </Border>
                                 <TextBlock Text="{Binding SelectedFile.Name}"
-                                           Foreground="{StaticResource TextPrimary}"
+                                           Foreground="{DynamicResource TextPrimary}"
                                            FontFamily="Segoe UI" FontSize="11"
                                            TextTrimming="CharacterEllipsis"
                                            HorizontalAlignment="Center"
@@ -879,11 +987,11 @@
                             </StackPanel.Style>
                             <TextBlock Text="🖼️" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                             <TextBlock Text="Nenhuma miniatura disponível"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="15"
                                        HorizontalAlignment="Center"/>
                             <TextBlock Text="Abra o arquivo no modo 3D primeiro para gerar a miniatura"
-                                       Foreground="{StaticResource TextSecondary}"
+                                       Foreground="{DynamicResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="12"
                                        HorizontalAlignment="Center" Margin="0,4,0,0"/>
                         </StackPanel>
@@ -909,28 +1017,28 @@
             </Border>
             
             <!-- Janela do Modal -->
-            <Border Background="{StaticResource SidebarBg}"
-                    BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+            <Border Background="{DynamicResource SidebarBg}"
+                    BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                     CornerRadius="8" Padding="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Width="350"
                     MouseDown="Modal_MouseDown"> <!-- Prevenir fechar clicando dentro -->
                 <StackPanel>
                     <TextBlock Text="{Binding RenameModalTitle}"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontFamily="Segoe UI Semibold" FontSize="16" Margin="0,0,0,16"/>
                     
                     <TextBox Text="{Binding RenameInputText, UpdateSourceTrigger=PropertyChanged}"
-                             Background="{StaticResource ViewportBg}"
-                             Foreground="{StaticResource TextPrimary}"
-                             CaretBrush="{StaticResource AccentGreen}"
-                             BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+                             Background="{DynamicResource ViewportBg}"
+                             Foreground="{DynamicResource TextPrimary}"
+                             CaretBrush="{DynamicResource AccentGreen}"
+                             BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                              Padding="8" FontFamily="Segoe UI" FontSize="14" Margin="0,0,0,16"/>
                              
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Cancelar" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0"
+                        <Button Content="Cancelar" Style="{DynamicResource SecondaryBtn}" Margin="0,0,8,0"
                                 Command="{Binding CancelRenameCommand}"/>
-                        <Button Content="Confirmar" Style="{StaticResource PrimaryBtn}"
+                        <Button Content="Confirmar" Style="{DynamicResource PrimaryBtn}"
                                 Command="{Binding ConfirmRenameOrCreateCommand}"/>
                     </StackPanel>
                 </StackPanel>
@@ -950,18 +1058,18 @@
             </Border>
             
             <!-- Janela do Modal -->
-            <Border Background="{StaticResource SidebarBg}"
-                    BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+            <Border Background="{DynamicResource SidebarBg}"
+                    BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                     CornerRadius="8" Padding="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Width="400" MaxHeight="500"
                     MouseDown="Modal_MouseDown">
                 <StackPanel>
                     <TextBlock Text="🏷️ Gerenciar Tags"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontFamily="Segoe UI Semibold" FontSize="16" Margin="0,0,0,16"/>
                     
-                    <TextBlock Text="Tags aplicadas:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Tags aplicadas:" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
                     <ItemsControl ItemsSource="{Binding SelectedFileTags}" Margin="0,0,0,16">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -970,14 +1078,14 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Content="{Binding}" Style="{StaticResource ActiveTagBtn}"
+                                <Button Content="{Binding}" Style="{DynamicResource ActiveTagBtn}"
                                         Command="{Binding DataContext.ToggleTagForContextFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="Adicionar / Remover:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Adicionar / Remover:" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
                     <ItemsControl ItemsSource="{Binding AvailableTags}" Margin="0,0,0,16">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -986,30 +1094,30 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Content="{Binding}" Style="{StaticResource TagBtn}"
+                                <Button Content="{Binding}" Style="{DynamicResource TagBtn}"
                                         Command="{Binding DataContext.ToggleTagForContextFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                         CommandParameter="{Binding}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="Nova Tag Personalizada:" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Nova Tag Personalizada:" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,4"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBox Text="{Binding NewTagInput, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="{StaticResource ViewportBg}"
-                                 Foreground="{StaticResource TextPrimary}"
-                                 CaretBrush="{StaticResource AccentGreen}"
-                                 BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+                                 Background="{DynamicResource ViewportBg}"
+                                 Foreground="{DynamicResource TextPrimary}"
+                                 CaretBrush="{DynamicResource AccentGreen}"
+                                 BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                                  Padding="8" FontFamily="Segoe UI" FontSize="12" Margin="0,0,8,0"/>
-                        <Button Grid.Column="1" Content="Adicionar" Style="{StaticResource PrimaryBtn}"
+                        <Button Grid.Column="1" Content="Adicionar" Style="{DynamicResource PrimaryBtn}"
                                 Command="{Binding AddNewTagCommand}"/>
                     </Grid>
 
-                    <Button Content="Concluir" Style="{StaticResource PrimaryBtn}" Margin="0,16,0,0"
+                    <Button Content="Concluir" Style="{DynamicResource PrimaryBtn}" Margin="0,16,0,0"
                             HorizontalAlignment="Right"
                             Command="{Binding CloseTagsModalCommand}"/>
                 </StackPanel>
@@ -1029,8 +1137,8 @@
             </Border>
             
             <!-- Janela do Modal -->
-            <Border Background="{StaticResource SidebarBg}"
-                    BorderBrush="{StaticResource SidebarBorder}" BorderThickness="1"
+            <Border Background="{DynamicResource SidebarBg}"
+                    BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1"
                     CornerRadius="8" Padding="20"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Width="350"
@@ -1041,19 +1149,20 @@
                                FontFamily="Segoe UI Semibold" FontSize="16" Margin="0,0,0,12"/>
                     
                     <TextBlock Text="{Binding DeleteModalMessage}"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontFamily="Segoe UI" FontSize="14" Margin="0,0,0,20"
                                TextWrapping="Wrap"/>
                              
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Cancelar" Style="{StaticResource SecondaryBtn}" Margin="0,0,8,0"
+                        <Button Content="Cancelar" Style="{DynamicResource SecondaryBtn}" Margin="0,0,8,0"
                                 Command="{Binding CancelDeleteCommand}"/>
-                        <Button Content="Excluir" Style="{StaticResource PrimaryBtn}" Background="#FF4444" Foreground="White"
+                        <Button Content="Excluir" Style="{DynamicResource PrimaryBtn}" Background="#FF4444" Foreground="White"
                                 Command="{Binding ConfirmDeleteCommand}"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>
 
+        </Grid>
     </Grid>
 </Window>
