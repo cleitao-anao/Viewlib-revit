@@ -1,0 +1,75 @@
+<Window x:Class="ViewLIB.Views.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:ViewLIB.Views"
+        mc:Ignorable="d"
+        Title="Atualização Disponível" Height="450" Width="480" MaxHeight="500"
+        WindowStartupLocation="CenterScreen" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize">
+    
+    <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Barra de Título -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="15,10">
+                    <TextBlock Text="Atualização Disponível" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Width="24" Height="24"
+                            Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimary}"
+                            Content="✕" Click="CloseBtn_Click" Cursor="Hand" />
+                </Grid>
+            </Border>
+
+            <!-- Corpo da Janela -->
+            <StackPanel Grid.Row="1" Margin="20,10,20,10">
+                <TextBlock x:Name="TxtCurrentVersion" Text="Versão atual: X.X.X" Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,5"/>
+                <TextBlock x:Name="TxtNewVersion" Text="Nova versão: X.X.X" Foreground="{DynamicResource TextPrimary}" FontWeight="SemiBold" Margin="0,0,0,15"/>
+
+                <TextBlock Text="Notas da versão:" Foreground="{DynamicResource TextPrimary}" Margin="0,0,0,5"/>
+                <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,0,20">
+                    <TextBlock x:Name="TxtReleaseNotes" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" />
+                </ScrollViewer>
+
+                <ProgressBar x:Name="ProgressBarUpdate" Height="6" Visibility="Collapsed" Foreground="{DynamicResource AccentGreen}" Minimum="0" Maximum="100" BorderThickness="0" Background="#33000000" Margin="0,0,0,5"/>
+                <TextBlock x:Name="TxtStatus" Text="Baixando atualização..." Foreground="{DynamicResource TextSecondary}" FontSize="12" Visibility="Collapsed" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Botões de Ação -->
+            <Grid Grid.Row="2" Margin="20,10,20,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="BtnLater" Grid.Column="1" Content="Depois" Margin="0,0,10,0" Padding="15,8"
+                        Background="{DynamicResource HoverBg}" Foreground="{DynamicResource TextSecondary}"
+                        BorderThickness="0" Click="BtnLater_Click" Cursor="Hand">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+
+                <Button x:Name="BtnUpdate" Grid.Column="2" Content="Atualizar Agora" Padding="15,8"
+                        Background="{DynamicResource PrimaryGradient}" Foreground="White"
+                        BorderThickness="0" Click="BtnUpdate_Click" Cursor="Hand" FontWeight="SemiBold">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="6"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

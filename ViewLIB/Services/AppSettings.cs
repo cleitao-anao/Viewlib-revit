@@ -25,5 +25,26 @@ namespace ViewLIB.Services
             }
             catch { }
         }
+
+        public static bool IsFirstRun()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath);
+                var value = key?.GetValue("FirstRunCompleted");
+                return value == null;
+            }
+            catch { return false; } // Em caso de erro de acesso, não mostra
+        }
+
+        public static void SetFirstRunCompleted()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.CreateSubKey(RegistryKeyPath);
+                key.SetValue("FirstRunCompleted", 1, RegistryValueKind.DWord);
+            }
+            catch { }
+        }
     }
 }

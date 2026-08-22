@@ -7,6 +7,9 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <UseWPF>true</UseWPF>
         <ApplicationIcon>Resources\viewlib.ico</ApplicationIcon>
+        <Version>1.0.0</Version>
+        <AssemblyVersion>1.0.0.0</AssemblyVersion>
+        <FileVersion>1.0.0</FileVersion>
     </PropertyGroup>
 
     <ItemGroup>
@@ -26,6 +29,10 @@
 
     <ItemGroup>
         <Resource Include="Resources\viewlib.ico" />
+        <Resource Include="Resources\onboarding_revit.png" />
+        <Resource Include="Resources\onboarding_security.png" />
+        <Resource Include="Resources\onboarding_ribbon.png" />
+        <Resource Include="Resources\onboarding_upgrade.png" />
     </ItemGroup>
 
 </Project>

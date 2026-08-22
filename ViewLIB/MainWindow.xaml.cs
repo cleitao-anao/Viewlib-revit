@@ -22,6 +22,15 @@ public partial class MainWindow : Window
         {
             vm.SetViewport(Viewport);
         }
+
+        // Verifica se é a primeira vez que o app está sendo aberto
+        if (ViewLIB.Services.AppSettings.IsFirstRun())
+        {
+            ViewLIB.Services.AppSettings.SetFirstRunCompleted();
+            var onboarding = new ViewLIB.Views.OnboardingWindow();
+            onboarding.Owner = this;
+            onboarding.ShowDialog();
+        }
     }
 
     // ─── Título de Janela Customizado ───────────────────────────────────────

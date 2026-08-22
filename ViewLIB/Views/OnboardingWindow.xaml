@@ -1,0 +1,80 @@
+<Window x:Class="ViewLIB.Views.OnboardingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bem-vindo ao ViewLIB" Height="650" Width="500"
+        WindowStartupLocation="CenterScreen" 
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize">
+
+    <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Barra de Título -->
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="15,10">
+                    <TextBlock Text="Bem-vindo ao ViewLIB!" Foreground="{DynamicResource TextPrimary}" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Width="24" Height="24"
+                            Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimary}"
+                            Content="✕" Click="CloseBtn_Click" Cursor="Hand" />
+                </Grid>
+            </Border>
+
+            <!-- Corpo da Janela com ScrollViewer -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,10,0,10">
+                <StackPanel Margin="30,0,30,10">
+                    <TextBlock Text="Como preparar sua biblioteca com o Revit:" Foreground="{DynamicResource TextPrimary}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,15" TextWrapping="Wrap"/>
+                    
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,10" TextWrapping="Wrap">
+                        <Run FontWeight="Bold" Foreground="{DynamicResource TextPrimary}">1.</Run> Abra o seu Autodesk Revit. Na primeira vez, o Revit pode exibir um aviso de segurança. Clique em <Run FontWeight="SemiBold">"Sempre carregar"</Run>.
+                    </TextBlock>
+
+                    <Border BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="8" Background="{DynamicResource ViewportBg}" Padding="5" Margin="0,0,0,20">
+                        <Image Source="pack://application:,,,/ViewLIB;component/Resources/onboarding_security.png" Stretch="Uniform" Height="120" />
+                    </Border>
+
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,10" TextWrapping="Wrap">
+                        <Run FontWeight="Bold" Foreground="{DynamicResource TextPrimary}">2.</Run> Acesse a nova aba <Run FontWeight="SemiBold">ViewLIB</Run> no menu superior.
+                    </TextBlock>
+                    
+                    <Border BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="8" Background="{DynamicResource ViewportBg}" Padding="5" Margin="0,0,0,20">
+                        <Image Source="pack://application:,,,/ViewLIB;component/Resources/onboarding_ribbon.png" Stretch="Uniform" Height="70" />
+                    </Border>
+
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,15" TextWrapping="Wrap">
+                        <Run FontWeight="Bold" Foreground="{DynamicResource TextPrimary}">3.</Run> Clique no botão <Run FontWeight="SemiBold">Exportar GLB</Run> para converter suas famílias (.rfa) ou projetos para o ViewLIB. Selecione a pasta onde seus arquivos estão.
+                    </TextBlock>
+                    
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" Margin="0,0,0,15" TextWrapping="Wrap">
+                        <Run FontWeight="Bold" Foreground="#FFCC00">Atenção:</Run> Dependendo da quantidade de arquivos e da versão do Revit em que foram salvos originalmente, <Run FontWeight="SemiBold">esse processo pode demorar um pouco</Run>, pois o Revit precisará atualizar os modelos antigos antes de exportar.
+                    </TextBlock>
+
+                    <Border BorderBrush="{DynamicResource SidebarBorder}" BorderThickness="1" CornerRadius="8" Background="{DynamicResource ViewportBg}" Padding="5" Margin="0,0,0,20">
+                        <Image Source="pack://application:,,,/ViewLIB;component/Resources/onboarding_upgrade.png" Stretch="Uniform" Height="130" />
+                    </Border>
+
+                    <TextBlock Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap">
+                        <Run FontWeight="Bold" Foreground="{DynamicResource TextPrimary}">4.</Run> Após a exportação concluir, volte aqui no ViewLIB e clique em "Abrir Pasta" para visualizar seus modelos 3D perfeitamente renderizados!
+                    </TextBlock>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Botões de Ação -->
+            <Grid Grid.Row="2" Margin="30,10,30,30">
+                <Button x:Name="BtnStart" Content="Entendi, vamos começar!" Padding="15,12"
+                        Background="{DynamicResource PrimaryGradient}" Foreground="White"
+                        BorderThickness="0" Click="BtnStart_Click" Cursor="Hand" FontWeight="Bold" FontSize="14">
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="8"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
