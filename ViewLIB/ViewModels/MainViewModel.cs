@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,6 +24,7 @@ namespace ViewLIB.ViewModels
         private readonly FavoritesService _favoritesService = new();
         private readonly TagsService _tagsService = new();
         private readonly FileSystemService _fileSystem = new();
+        private readonly RevitConversionService _conversionService = new();
 
         // ─── Modais (UI State) ───────────────────────────────────────────
         [ObservableProperty]
@@ -53,6 +55,7 @@ namespace ViewLIB.ViewModels
         // ─── Modo de visualização ─────────────────────────────────────────
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(IsPhotoMode))]
+        [NotifyPropertyChangedFor(nameof(ShowUnsupportedOverlay))]
         private bool _is3DMode = true;
 
         public bool IsPhotoMode => !Is3DMode;
@@ -95,6 +98,11 @@ namespace ViewLIB.ViewModels
         [ObservableProperty]
         private FileItem? _selectedFile;
 
+        partial void OnSelectedFileChanged(FileItem? value)
+        {
+            CanRenderSelectedNow = value != null && value.CanRenderNow && _conversionService.IsRevitAvailable && !IsConvertingOnDemand;
+        }
+
         [ObservableProperty]
         private string _statusMessage = "Abra uma pasta para começar.";
 
@@ -102,7 +110,33 @@ namespace ViewLIB.ViewModels
         private bool _isLoading = false;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(ShowUnsupportedOverlay))]
         private bool _isUnsupportedFile = false;
+
+        public bool ShowUnsupportedOverlay => IsUnsupportedFile && Is3DMode;
+
+        /// <summary>
+        /// Indica se há uma conversão sob demanda em andamento.
+        /// </summary>
+        [ObservableProperty]
+        private bool _isConvertingOnDemand = false;
+
+        /// <summary>
+        /// Nome do arquivo sendo convertido no momento.
+        /// </summary>
+        [ObservableProperty]
+        private string? _convertingFileName;
+
+        /// <summary>
+        /// Indica se o botão 'Renderizar Agora' deve ser exibido para o arquivo selecionado.
+        /// </summary>
+        [ObservableProperty]
+        private bool _canRenderSelectedNow = false;
+
+        /// <summary>
+        /// Indica se o Revit está disponível na máquina.
+        /// </summary>
+        public bool IsRevitAvailable => _conversionService.IsRevitAvailable;
 
         // ─── Imagem do Modo Foto ──────────────────────────────────────────
         [ObservableProperty]
@@ -169,6 +203,10 @@ namespace ViewLIB.ViewModels
         {
             ThemeManager.Initialize();
             ThemeManager.ApplyTheme(SelectedTheme);
+
+            // Subscrever eventos do serviço de conversão
+            _conversionService.ConversionCompleted += OnConversionCompleted;
+            _conversionService.IsConvertingChanged += OnIsConvertingChanged;
 
             // Tenta carregar a última pasta aberta do cache
             string lastFolder = AppSettings.GetLastOpenedFolder();
@@ -521,6 +559,34 @@ namespace ViewLIB.ViewModels
         }
 
         [RelayCommand]
+        private void RenderNow()
+        {
+            if (SelectedFile == null || !SelectedFile.CanRenderNow || IsConvertingOnDemand)
+                return;
+
+            if (!_conversionService.IsRevitAvailable)
+            {
+                StatusMessage = "Revit não encontrado. Instale o Revit para usar a conversão sob demanda.";
+                return;
+            }
+
+            SelectedFile.ConversionStatus = Models.ConversionStatus.Converting;
+            SelectedFile.ConversionErrorMessage = null;
+            CanRenderSelectedNow = false;
+            ConvertingFileName = SelectedFile.Name;
+            StatusMessage = $"Iniciando conversão de {SelectedFile.Name}... O Revit será aberto automaticamente.";
+
+            _conversionService.EnqueueConversion(SelectedFile.FullPath);
+        }
+
+        [RelayCommand]
+        private void CancelConversion()
+        {
+            _conversionService.CancelCurrent();
+            StatusMessage = "Cancelando conversão...";
+        }
+
+        [RelayCommand]
         private async Task OpenFile(object? selectedItem)
         {
             // Se for uma pasta, expandir e sair
@@ -613,14 +679,21 @@ namespace ViewLIB.ViewModels
                 {
                     if (item.Extension.Equals(".rfa", StringComparison.OrdinalIgnoreCase) || item.Extension.Equals(".rvt", StringComparison.OrdinalIgnoreCase))
                     {
-                        StatusMessage = $"O modelo {item.Name} ainda não foi exportado pelo Add-in do Revit.";
+                        if (item.ConversionStatus == Models.ConversionStatus.Converted)
+                        {
+                            item.ConversionStatus = Models.ConversionStatus.Error;
+                            item.ConversionErrorMessage = "Cache corrompido ou falha no carregamento. Tente converter novamente.";
+                        }
+                        StatusMessage = $"O modelo {item.Name} ainda não foi convertido ou teve falha.";
+                        CanRenderSelectedNow = item.CanRenderNow && _conversionService.IsRevitAvailable;
+                        // Mantém Is3DMode = true para arquivos RFA pendentes
                     }
                     else
                     {
                         StatusMessage = $"Não foi possível carregar '{item.Name}'.";
+                        Is3DMode = false;
                     }
                     
-                    Is3DMode = false;
                     IsUnsupportedFile = true;
                     return;
                 }
@@ -923,6 +996,67 @@ namespace ViewLIB.ViewModels
             }
         }
 
+        // ─── Conversão Sob Demanda ────────────────────────────────────────
+
+        private void OnConversionCompleted(string filePath, bool success, string? errorMessage)
+        {
+            // Precisa rodar no thread da UI
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                // Encontrar o FileItem correspondente
+                var fileItem = FindFileItem(TreeItems, filePath) ?? FindFileItem(_allTreeItems, filePath);
+
+                if (fileItem != null)
+                {
+                    if (success)
+                    {
+                        fileItem.ConversionStatus = Models.ConversionStatus.Converted;
+                        fileItem.ConversionErrorMessage = null;
+                        StatusMessage = $"✅ {fileItem.Name} convertido com sucesso!";
+
+                        // Se é o arquivo selecionado, carregar automaticamente
+                        if (SelectedFile != null && SelectedFile.FullPath.Equals(filePath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            _ = Load3DMeshesAsync(fileItem);
+                            CanRenderSelectedNow = false;
+                        }
+                    }
+                    else
+                    {
+                        fileItem.ConversionStatus = Models.ConversionStatus.Error;
+                        fileItem.ConversionErrorMessage = errorMessage;
+                        StatusMessage = $"❌ Falha ao converter {fileItem.Name}: {errorMessage}";
+                        CanRenderSelectedNow = true;
+                    }
+                }
+
+                ConvertingFileName = null;
+            });
+        }
+
+        private void OnIsConvertingChanged(bool isConverting)
+        {
+            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            {
+                IsConvertingOnDemand = isConverting;
+            });
+        }
+
+        private FileItem? FindFileItem(System.Collections.IEnumerable items, string targetPath)
+        {
+            foreach (var item in items)
+            {
+                if (item is FileItem fileItem && fileItem.FullPath.Equals(targetPath, StringComparison.OrdinalIgnoreCase))
+                    return fileItem;
+                if (item is Models.FolderItem folder && folder.IsLoaded)
+                {
+                    var found = FindFileItem(folder.Children, targetPath);
+                    if (found != null) return found;
+                }
+            }
+            return null;
+        }
+
         // ─── Geometria ────────────────────────────────────────────────────
 
         private static MeshGeometry3D BuildGeometry(ViewLIB.Services.RawMeshData raw)
@@ -1010,6 +1144,14 @@ namespace ViewLIB.ViewModels
 
                     fileItem.IsFavorite = _favoritesService.IsFavorite(fileItem.FullPath);
                     fileItem.Tags = _tagsService.GetTags(fileItem.FullPath);
+
+                    // Definir status de conversão para arquivos Revit
+                    if (fileItem.IsConvertible)
+                    {
+                        fileItem.ConversionStatus = _modelLoader.HasCachedModel(fileItem.FullPath)
+                            ? Models.ConversionStatus.Converted
+                            : Models.ConversionStatus.Pending;
+                    }
                 }
                 else if (item is FolderItem folder && folder.IsLoaded)
                 {

@@ -223,6 +223,23 @@
                 <TextBlock Grid.Column="0"
                            Text="{Binding Extension, Converter={StaticResource ExtToIcon}}"
                            FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                <!-- Badge de status de conversão -->
+                <TextBlock Grid.Column="0"
+                           Text="{Binding StatusIcon}"
+                           FontSize="7" 
+                           VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                           Margin="0,0,2,-2">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConvertible}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Grid.Column="1" Text="{Binding Name}"
                            FontSize="12" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis">
@@ -896,16 +913,76 @@
                 </Border>
 
                 <!-- Arquivo não suportado (depois do viewport para ficar no topo) -->
-                <Border Visibility="{Binding IsUnsupportedFile, Converter={StaticResource BoolToVis}}"
+                <Border Visibility="{Binding ShowUnsupportedOverlay, Converter={StaticResource BoolToVis}}"
                         Background="{DynamicResource ViewportBg}"
                         Panel.ZIndex="10">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
                         <TextBlock Text="⚠️" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                         <TextBlock Text="{Binding StatusMessage}"
                                    Foreground="#E8B84D"
                                    FontFamily="Segoe UI" FontSize="14"
                                    TextWrapping="Wrap" TextAlignment="Center"
                                    MaxWidth="400"/>
+                        
+                        <!-- Botão Renderizar Agora (visível apenas para RFA/RVT pendentes) -->
+                        <Button Content="🔄  Renderizar Agora"
+                                Style="{DynamicResource PrimaryBtn}"
+                                Command="{Binding RenderNowCommand}"
+                                HorizontalAlignment="Center"
+                                Padding="20,10" FontSize="14"
+                                Margin="0,20,0,0"
+                                Visibility="{Binding CanRenderSelectedNow, Converter={StaticResource BoolToVis}}"/>
+                        <TextBlock Text="O Revit será aberto automaticamente. Pode levar de 1 a 3 minutos."
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                                   Margin="0,8,0,0" Opacity="0.7"
+                                   Visibility="{Binding CanRenderSelectedNow, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Conversão sob demanda em andamento -->
+                <Border Visibility="{Binding IsConvertingOnDemand, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource ViewportBg}"
+                        Panel.ZIndex="15">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
+                        <TextBlock x:Name="ConvertingSpinner" Text="⟳" FontSize="48"
+                                   HorizontalAlignment="Center" Margin="0,0,0,16"
+                                   Foreground="{DynamicResource AccentGreen}"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <RotateTransform x:Name="ConvertingSpinnerRotation" Angle="0"/>
+                            </TextBlock.RenderTransform>
+                            <TextBlock.Triggers>
+                                <EventTrigger RoutedEvent="TextBlock.Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation
+                                                Storyboard.TargetName="ConvertingSpinnerRotation"
+                                                Storyboard.TargetProperty="Angle"
+                                                From="0" To="360" Duration="0:0:1.5"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </TextBlock.Triggers>
+                        </TextBlock>
+                        <TextBlock Text="Convertendo modelo..."
+                                   Foreground="{DynamicResource AccentGreen}"
+                                   FontFamily="Segoe UI Semibold" FontSize="16"
+                                   HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                        <TextBlock Text="{Binding ConvertingFileName}"
+                                   Foreground="{DynamicResource TextPrimary}"
+                                   FontFamily="Segoe UI" FontSize="13"
+                                   HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                        <TextBlock Text="O Revit está processando o arquivo. Isso pode levar de 1 a 3 minutos."
+                                   Foreground="{DynamicResource TextSecondary}"
+                                   FontFamily="Segoe UI" FontSize="11"
+                                   TextWrapping="Wrap" TextAlignment="Center"
+                                   Opacity="0.7" Margin="0,0,0,20"/>
+                        <Button Content="Cancelar"
+                                Style="{DynamicResource SecondaryBtn}"
+                                Command="{Binding CancelConversionCommand}"
+                                HorizontalAlignment="Center"
+                                Padding="16,6"/>
                     </StackPanel>
                 </Border>
 

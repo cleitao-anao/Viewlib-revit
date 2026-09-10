@@ -49,7 +49,7 @@ namespace ViewLIB.Services
             };
         }
 
-        private string? GetCachedModelPath(string sourceFilePath)
+        public string? GetCachedModelPath(string sourceFilePath)
         {
             if (string.IsNullOrEmpty(sourceFilePath)) return null;
 
@@ -65,6 +65,15 @@ namespace ViewLIB.Services
                 string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "ModelCache");
                 return Path.Combine(cacheDir, $"{sb.ToString()}.glb");
             }
+        }
+
+        /// <summary>
+        /// Verifica se existe um modelo GLB em cache para o arquivo de origem.
+        /// </summary>
+        public bool HasCachedModel(string sourceFilePath)
+        {
+            var cachePath = GetCachedModelPath(sourceFilePath);
+            return cachePath != null && File.Exists(cachePath);
         }
 
         public void RenameCache(string oldFilePath, string newFilePath)

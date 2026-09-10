@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Win32;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
@@ -18,6 +19,22 @@ namespace ViewLIB.RevitAddin
         {
             var uiapp = commandData.Application;
 
+            // 1. Verificar se existe exportação sob demanda pendente
+            string pendingFile = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ViewLIB", "pending_export.json");
+
+            if (File.Exists(pendingFile))
+            {
+                return ExecuteSingleExport(uiapp, pendingFile);
+            }
+
+            // 2. Fluxo interativo existente (em lote)
+            return ExecuteBatchExport(uiapp);
+        }
+
+        private Result ExecuteBatchExport(UIApplication uiapp)
+        {
             // 1. Escolher pasta
             var dialog = new OpenFolderDialog();
             dialog.Title = "Selecione a pasta raiz com seus arquivos .rfa / .rvt";
@@ -85,6 +102,69 @@ namespace ViewLIB.RevitAddin
 
             TaskDialog.Show("ViewLIB", $"Exportação concluída!\nSucesso: {successCount}\nErros: {errorCount}");
             return Result.Succeeded;
+        }
+
+        public Result ExecuteSingleExport(UIApplication uiapp, string pendingFilePath)
+        {
+            string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "ModelCache");
+            if (!Directory.Exists(cacheDir))
+                Directory.CreateDirectory(cacheDir);
+
+            try
+            {
+                // Ler o arquivo sentinela
+                string json = File.ReadAllText(pendingFilePath);
+                using var doc = JsonDocument.Parse(json);
+                string? sourceFilePath = doc.RootElement.GetProperty("sourceFilePath").GetString();
+
+                if (string.IsNullOrEmpty(sourceFilePath) || !File.Exists(sourceFilePath))
+                {
+                    App.Log("Arquivo de origem não encontrado no sentinela: " + sourceFilePath);
+                    return Result.Failed;
+                }
+
+                App.Log($"Starting export for: {sourceFilePath}");
+
+                // Suprimir diálogos
+                uiapp.DialogBoxShowing += Uiapp_DialogBoxShowing;
+
+                Document rvtDoc = null;
+                try
+                {
+                    var openOptions = new OpenOptions();
+                    App.Log("Opening document...");
+                    ModelPath modelPath = ModelPathUtils.ConvertUserVisiblePathToModelPath(sourceFilePath);
+                    rvtDoc = uiapp.Application.OpenDocumentFile(modelPath, openOptions);
+
+                    if (rvtDoc != null)
+                    {
+                        App.Log("Document opened successfully. Calling ExportToGlb...");
+                        ExportToGlb(rvtDoc, sourceFilePath, cacheDir);
+                        App.Log("ExportToGlb completed.");
+                    }
+                    else
+                    {
+                        App.Log("OpenDocumentFile returned null.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"Erro na exportação individual: {ex.Message}\n{ex.StackTrace}");
+                    return Result.Failed;
+                }
+                finally
+                {
+                    if (rvtDoc != null) rvtDoc.Close(false);
+                    uiapp.DialogBoxShowing -= Uiapp_DialogBoxShowing;
+                }
+
+                return Result.Succeeded;
+            }
+            catch (Exception ex)
+            {
+                App.Log($"Erro ao ler pending_export.json: {ex.Message}\n{ex.StackTrace}");
+                return Result.Failed;
+            }
         }
 
         private void Uiapp_DialogBoxShowing(object? sender, DialogBoxShowingEventArgs e)

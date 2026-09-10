@@ -6,6 +6,23 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ViewLIB.Models
 {
     /// <summary>
+    /// Status de conversão de um arquivo Revit (RFA/RVT) para GLB.
+    /// </summary>
+    public enum ConversionStatus
+    {
+        /// <summary>Não aplicável (GLB, OBJ, imagens, etc.).</summary>
+        NotApplicable,
+        /// <summary>GLB existe no cache local.</summary>
+        Converted,
+        /// <summary>GLB ainda não foi gerado.</summary>
+        Pending,
+        /// <summary>Conversão em andamento.</summary>
+        Converting,
+        /// <summary>Conversão falhou.</summary>
+        Error
+    }
+
+    /// <summary>
     /// Representa um arquivo de componente CAD na árvore de pastas.
     /// </summary>
     public partial class FileItem : ObservableObject
@@ -44,6 +61,44 @@ namespace ViewLIB.Models
         /// </summary>
         [ObservableProperty]
         private List<string> _tags = new();
+
+        /// <summary>
+        /// Status de conversão para arquivos Revit (RFA/RVT).
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanRenderNow))]
+        [NotifyPropertyChangedFor(nameof(StatusIcon))]
+        private ConversionStatus _conversionStatus = ConversionStatus.NotApplicable;
+
+        /// <summary>
+        /// Mensagem de erro da última tentativa de conversão.
+        /// </summary>
+        [ObservableProperty]
+        private string? _conversionErrorMessage;
+
+        /// <summary>
+        /// Indica se o arquivo é RFA ou RVT (candidato a conversão).
+        /// </summary>
+        public bool IsConvertible => Extension.Equals(".rfa", StringComparison.OrdinalIgnoreCase) ||
+                                     Extension.Equals(".rvt", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Indica se o botão 'Renderizar Agora' deve aparecer.
+        /// </summary>
+        public bool CanRenderNow => ConversionStatus == ConversionStatus.Pending ||
+                                    ConversionStatus == ConversionStatus.Error;
+
+        /// <summary>
+        /// Ícone indicador do status de conversão.
+        /// </summary>
+        public string StatusIcon => ConversionStatus switch
+        {
+            ConversionStatus.Converted => "✅",
+            ConversionStatus.Pending => "⏳",
+            ConversionStatus.Converting => "🔄",
+            ConversionStatus.Error => "❌",
+            _ => ""
+        };
 
         private static readonly HashSet<string> ViewableExtensions =
             new(StringComparer.OrdinalIgnoreCase) { ".glb", ".gltf", ".obj", ".rfa", ".rvt" };

@@ -7,6 +7,16 @@ namespace ViewLIB.RevitAddin
 {
     public class App : IExternalApplication
     {
+        public static void Log(string message)
+        {
+            try
+            {
+                string logFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "debug_log.txt");
+                File.AppendAllText(logFile, $"[{DateTime.Now:HH:mm:ss}] [Revit Addin] {message}\n");
+            }
+            catch { }
+        }
+
         public Result OnStartup(UIControlledApplication application)
         {
             // Criar a aba e o painel no Revit
@@ -39,7 +49,58 @@ namespace ViewLIB.RevitAddin
             
             var button = ribbonPanel.AddItem(buttonData) as PushButton;
 
+            // Registrar evento para conversão sob demanda
+            string pendingFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "pending_export.json");
+            if (File.Exists(pendingFile))
+            {
+                Log($"Found pending_export.json at startup. Hooking Idling event.");
+                application.Idling += Application_Idling;
+            }
+
             return Result.Succeeded;
+        }
+
+        private void Application_Idling(object sender, Autodesk.Revit.UI.Events.IdlingEventArgs e)
+        {
+            var uiapp = sender as UIApplication;
+            uiapp.Idling -= Application_Idling; // Rodar apenas uma vez
+            
+            Log("Application_Idling triggered.");
+
+            string pendingFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "pending_export.json");
+            if (File.Exists(pendingFile))
+            {
+                try
+                {
+                    Log("Executing ExecuteSingleExport...");
+                    var cmd = new BatchExportCommand();
+                    cmd.ExecuteSingleExport(uiapp, pendingFile);
+                    Log("ExecuteSingleExport finished.");
+                }
+                catch (Exception ex)
+                {
+                    Log($"Erro no OnStartup/Idling: {ex.Message}\n{ex.StackTrace}");
+                }
+                finally
+                {
+                    Log("Attempting to close Revit...");
+                    // Remove o arquivo de pending para evitar loop
+                    try { File.Delete(pendingFile); } catch { }
+
+                    // Força o encerramento limpo
+                    var commandId = RevitCommandId.LookupPostableCommandId(PostableCommand.ExitRevit);
+                    if (commandId != null && uiapp.CanPostCommand(commandId))
+                    {
+                        Log("Posting ExitRevit command.");
+                        uiapp.PostCommand(commandId);
+                    }
+                    else
+                    {
+                        Log("Cannot post ExitRevit command. Forcing Kill().");
+                        System.Diagnostics.Process.GetCurrentProcess().Kill();
+                    }
+                }
+            }
         }
 
         private System.Windows.Media.ImageSource CreateIcon()
