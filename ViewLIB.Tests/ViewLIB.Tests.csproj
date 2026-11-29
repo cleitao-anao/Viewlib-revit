@@ -23,4 +23,10 @@
     <ProjectReference Include="..\ViewLIB\ViewLIB.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="Exists('..\ViewLIB.RvtNative\target\x86_64-pc-windows-gnullvm\release\viewlib_rvt.dll')">
+    <None Include="..\ViewLIB.RvtNative\target\x86_64-pc-windows-gnullvm\release\viewlib_rvt.dll" Link="viewlib_rvt.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

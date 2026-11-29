@@ -41,6 +41,8 @@ namespace ViewLIB.Services
 
         public bool IsOfflineRvtConverterAvailable => _offlineConverter.IsAvailable;
 
+        public bool IsOfflineRfaConverterAvailable => _offlineConverter.IsNativeDllAvailable;
+
         public string OfflineConverterEngineName => _offlineConverter.EngineName;
 
         public IReadOnlyList<RawMeshData>? Load(string filePath)

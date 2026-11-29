@@ -561,10 +561,16 @@ namespace ViewLIB.ViewModels
 
                 if (SelectedFile != null && SelectedFile.IsRfa && !_modelLoader.HasCachedModel(SelectedFile.FullPath))
                 {
+                    if (_modelLoader.IsOfflineRfaConverterAvailable)
+                    {
+                        await LoadRvtOfflineAsync(SelectedFile);
+                        return;
+                    }
+
                     Is3DMode = true;
                     IsUnsupportedFile = true;
                     CanRenderSelectedNow = SelectedFile.CanRenderNow && _conversionService.IsRevitAvailable;
-                    StatusMessage = $"'{SelectedFile.Name}' — visualização 3D interativa de famílias (.rfa) requer conversão externa.";
+                    StatusMessage = $"'{SelectedFile.Name}' — motor 3D offline (viewlib_rvt.dll) não encontrado para famílias (.rfa).";
                     return;
                 }
 
@@ -687,17 +693,23 @@ namespace ViewLIB.ViewModels
                 return;
             }
 
-            // RF04: Para .rfa sem malha em cache, exibir imediatamente miniatura + metadados sem tentar abrir o Revit
+            // RF04: Para .rfa sem malha em cache, converter via motor nativo B-Rep (viewlib_rvt.dll) quando disponível
             if (item.IsRfa && !_modelLoader.HasCachedModel(item.FullPath))
             {
+                if (_modelLoader.IsOfflineRfaConverterAvailable)
+                {
+                    await LoadRvtOfflineAsync(item);
+                    return;
+                }
+
                 IsUnsupportedFile = false;
                 Is3DMode = false;
                 LoadPhotoForCurrentFile();
 
                 string metaSuffix = string.IsNullOrEmpty(item.MetadataSummary) ? string.Empty : $" ({item.MetadataSummary})";
                 StatusMessage = PhotoImage != null
-                    ? $"{item.Name}{metaSuffix} — miniatura nativa. Visualização 3D de famílias requer conversão externa."
-                    : $"{item.Name}{metaSuffix} — sem prévia embutida. Visualização 3D de famílias requer conversão externa.";
+                    ? $"{item.Name}{metaSuffix} — miniatura nativa. Motor 3D offline (viewlib_rvt.dll) não encontrado."
+                    : $"{item.Name}{metaSuffix} — sem prévia embutida. Motor 3D offline (viewlib_rvt.dll) não encontrado.";
                 return;
             }
 

@@ -126,7 +126,7 @@ public sealed class RvtOfflineConverterService
             return new RvtConversionResult
             {
                 Success = false,
-                ErrorMessage = "Arquivo .rvt não encontrado."
+                ErrorMessage = "Arquivo Revit (.rvt / .rfa) não encontrado."
             };
         }
 

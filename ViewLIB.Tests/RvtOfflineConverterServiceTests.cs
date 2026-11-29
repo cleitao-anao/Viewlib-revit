@@ -3,16 +3,19 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using ViewLIB.Services;
+using Xunit.Abstractions;
 
 namespace ViewLIB.Tests;
 
 public class RvtOfflineConverterServiceTests : IDisposable
 {
+    private readonly ITestOutputHelper _output;
     private readonly string _tempDir;
     private readonly string _cacheDir;
 
-    public RvtOfflineConverterServiceTests()
+    public RvtOfflineConverterServiceTests(ITestOutputHelper output)
     {
+        _output = output;
         _tempDir = Path.Combine(Path.GetTempPath(), $"ViewLIB_RvtConvTests_{Guid.NewGuid():N}");
         _cacheDir = Path.Combine(_tempDir, "Cache");
         Directory.CreateDirectory(_tempDir);
@@ -59,6 +62,40 @@ public class RvtOfflineConverterServiceTests : IDisposable
         Assert.True(result.Success);
         Assert.True(result.FromCache);
         Assert.Equal(cachedGlb, result.GlbPath);
+    }
+
+    [Fact]
+    public async Task ConvertToGlbAsync_NativeDll_ConvertsRealRvtAndRfaSamples_WhenPresent()
+    {
+        string samplesDir = @"C:\Users\joaov\Downloads\components";
+        var converter = new RvtOfflineConverterService(string.Empty, _cacheDir, allowNativeDll: true);
+        if (!converter.IsNativeDllAvailable || !Directory.Exists(samplesDir))
+        {
+            _output.WriteLine($"Skipping real file sample check (IsNativeDllAvailable={converter.IsNativeDllAvailable}).");
+            return;
+        }
+
+        _output.WriteLine($"Engine ativa: {converter.EngineName}");
+        var loader = new ModelLoaderService(converter);
+
+        var sampleFiles = Directory.GetFiles(samplesDir, "*.*")
+            .Where(f => f.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase) ||
+                        f.EndsWith(".rfa", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        int convertedCount = 0;
+        foreach (var file in sampleFiles)
+        {
+            var (meshes, err, canceled) = await loader.LoadRvtOfflineAsync(file);
+            int totalTris = meshes?.Sum(m => m.Indices.Length / 3) ?? 0;
+            _output.WriteLine($"Arquivo: {Path.GetFileName(file)} -> Meshes={meshes?.Count ?? 0}, Triangulos={totalTris}, Erro={err ?? "nenhum"}");
+            if (meshes is { Count: > 0 })
+            {
+                convertedCount++;
+            }
+        }
+
+        Assert.True(convertedCount > 0, "Pelo menos um arquivo real deve ser convertido com sucesso pela viewlib_rvt.dll.");
     }
 
     public void Dispose()

@@ -1,8 +1,11 @@
 //! Native C-ABI bridge (`viewlib_rvt.dll`) for ViewLIB (.NET 8 WPF).
 //!
 //! Powered by `bimcraft-rvt` and `bimcraft-core` (Apache-2.0, IPedrax/BIMCraft).
-//! Converts Autodesk Revit `.rvt` files to glTF 2.0 binary (`.glb`) in-process
+//! Converts Autodesk Revit `.rvt` and `.rfa` files to glTF 2.0 binary (`.glb`) in-process
 //! without launching Autodesk Revit or any external CLI executable.
+
+mod rfa_extractor;
+mod rvt_brep;
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -16,7 +19,7 @@ pub const ERR_UNSUPPORTED_FAMILY: i32 = 2;
 pub const ERR_INVALID_ARGS: i32 = 3;
 pub const ERR_INTERNAL_PANIC: i32 = 4;
 
-static VERSION_CSTR: &[u8] = b"viewlib_rvt 0.1.0 (bimcraft-rvt 0.12.0)\0";
+static VERSION_CSTR: &[u8] = b"viewlib_rvt 0.2.0 (bimcraft-rvt B-Rep + RVT)\0";
 
 /// Returns a null-terminated UTF-8 string with the native library version.
 #[unsafe(no_mangle)]
@@ -71,12 +74,17 @@ pub unsafe extern "C" fn viewlib_convert_to_glb(
             .to_ascii_lowercase();
 
         if ext == "rfa" || ext == "rft" {
-            write_error(
-                err_buf,
-                err_buf_len,
-                "Conversão 3D offline nativa de famílias isoladas (.rfa) ainda não é suportada pelo bimcraft-rvt.",
-            );
-            return ERR_UNSUPPORTED_FAMILY;
+            match rfa_extractor::convert_rfa_to_glb(input_path, Path::new(output_str)) {
+                Ok(_) => return ERR_OK,
+                Err(rfa_extractor::RfaError::No3DGeometry(msg)) => {
+                    write_error(err_buf, err_buf_len, &msg);
+                    return ERR_UNSUPPORTED_FAMILY;
+                }
+                Err(e) => {
+                    write_error(err_buf, err_buf_len, &e.to_string());
+                    return ERR_CONVERSION_FAILED;
+                }
+            }
         }
 
         let stem = input_path
