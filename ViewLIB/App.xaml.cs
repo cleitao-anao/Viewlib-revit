@@ -32,6 +32,8 @@ public partial class App : Application
             {
                 // Exibe a janela de notificação se houver atualização disponível
                 var updateWindow = new UpdateWindow(updateInfo);
+                if (MainWindow is { IsVisible: true })
+                    updateWindow.Owner = MainWindow;
                 updateWindow.ShowDialog();
             }
         }

@@ -30,21 +30,27 @@ public static class UpdateService
         };
         var client = new HttpClient(handler)
         {
-            Timeout = TimeSpan.FromSeconds(30)
+            Timeout = Timeout.InfiniteTimeSpan
         };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ViewLIB-UpdateChecker", "1.0"));
         return client;
     }
 
+    private static Version NormalizeVersion(Version v) =>
+        new(v.Major, Math.Max(v.Minor, 0), Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+
     public static async Task<UpdateInfo?> CheckForUpdatesAsync()
     {
         try
         {
-            using var response = await SharedHttpClient.GetAsync("https://api.github.com/repos/cleitao-anao/Viewlib-revit/releases/latest").ConfigureAwait(false);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await SharedHttpClient.GetAsync(
+                "https://api.github.com/repos/cleitao-anao/Viewlib-revit/releases/latest",
+                cts.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 return null;
 
-            var json = await response.Content.ReadAsStringAsync();
+            var json = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
             using var document = JsonDocument.Parse(json);
             var root = document.RootElement;
 
@@ -52,12 +58,14 @@ public static class UpdateService
             if (string.IsNullOrEmpty(tagName))
                 return null;
 
-            // Remove o 'v' inicial se existir
-            var versionString = tagName.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? tagName.Substring(1) : tagName;
-            if (!Version.TryParse(versionString, out var newVersion))
+            // Remove o 'v' inicial e eventual sufixo pré-release (ex: -beta)
+            var versionString = tagName.TrimStart('v', 'V').Split('-')[0];
+            if (!Version.TryParse(versionString, out var parsedNewVersion))
                 return null;
 
-            var currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0);
+            var newVersion = NormalizeVersion(parsedNewVersion);
+            var rawCurrent = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0, 0);
+            var currentVersion = NormalizeVersion(rawCurrent);
 
             if (newVersion <= currentVersion)
                 return null; // Nenhuma atualização disponível
@@ -84,8 +92,8 @@ public static class UpdateService
 
             return new UpdateInfo
             {
-                NewVersion = newVersion.ToString(),
-                CurrentVersion = currentVersion.ToString(),
+                NewVersion = $"{newVersion.Major}.{newVersion.Minor}.{newVersion.Build}",
+                CurrentVersion = $"{currentVersion.Major}.{currentVersion.Minor}.{currentVersion.Build}",
                 DownloadUrl = downloadUrl,
                 ReleaseNotes = body ?? string.Empty,
                 ReleasePageUrl = htmlUrl ?? string.Empty
@@ -100,33 +108,30 @@ public static class UpdateService
 
     public static async Task<string?> DownloadUpdateAsync(string downloadUrl, IProgress<double> progress)
     {
+        var tempPath = Path.Combine(Path.GetTempPath(), "ViewLIB-Setup-latest.exe");
+        var partPath = tempPath + ".downloading";
+
         try
         {
-            using var response = await SharedHttpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            using var response = await SharedHttpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var totalBytes = response.Content.Headers.ContentLength ?? -1L;
-            var canReportProgress = totalBytes != -1 && progress != null;
+            var canReportProgress = totalBytes > 0 && progress != null;
 
-            var tempPath = Path.Combine(Path.GetTempPath(), "ViewLIB-Setup-latest.exe");
-
-            using var contentStream = await response.Content.ReadAsStreamAsync();
-            using var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true);
-
-            var buffer = new byte[8192];
-            var isMoreToRead = true;
-            var totalRead = 0L;
-
-            do
+            using (var contentStream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false))
+            using (var fileStream = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 8192, true))
             {
-                var read = await contentStream.ReadAsync(buffer, 0, buffer.Length);
-                if (read == 0)
+                var buffer = new byte[8192];
+                var totalRead = 0L;
+
+                while (true)
                 {
-                    isMoreToRead = false;
-                }
-                else
-                {
-                    await fileStream.WriteAsync(buffer, 0, read);
+                    var read = await contentStream.ReadAsync(buffer, cts.Token).ConfigureAwait(false);
+                    if (read == 0) break;
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cts.Token).ConfigureAwait(false);
                     totalRead += read;
 
                     if (canReportProgress && progress != null)
@@ -134,12 +139,15 @@ public static class UpdateService
                         progress.Report((double)totalRead / totalBytes * 100);
                     }
                 }
-            } while (isMoreToRead);
+            }
 
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+            File.Move(partPath, tempPath);
             return tempPath;
         }
         catch (Exception ex)
         {
+            try { if (File.Exists(partPath)) File.Delete(partPath); } catch { }
             Debug.WriteLine($"Erro ao baixar atualização: {ex.Message}");
             return null;
         }
