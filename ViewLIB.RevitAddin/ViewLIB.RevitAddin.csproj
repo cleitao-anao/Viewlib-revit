@@ -10,10 +10,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="2026.0.0">
+        <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="2026.*">
             <ExcludeAssets>runtime</ExcludeAssets>
         </PackageReference>
-        <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.0.0">
+        <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="2026.*">
             <ExcludeAssets>runtime</ExcludeAssets>
         </PackageReference>
         <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />

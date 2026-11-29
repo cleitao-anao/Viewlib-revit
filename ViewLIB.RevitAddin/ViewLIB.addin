@@ -2,7 +2,7 @@
 <RevitAddIns>
   <AddIn Type="Application">
     <Name>ViewLIB Exporter</Name>
-    <Assembly>C:\Users\joaov\Documents\projeto\ViewLIB\ViewLIB.RevitAddin\bin\Debug\net8.0-windows\ViewLIB.RevitAddin.dll</Assembly>
+    <Assembly>ViewLIB.RevitAddin.dll</Assembly>
     <AddInId>8F0B86F7-41DB-43EA-8C45-A672DAF49DBE</AddInId>
     <FullClassName>ViewLIB.RevitAddin.App</FullClassName>
     <VendorId>ViewLIB</VendorId>

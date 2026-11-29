@@ -31,9 +31,10 @@ public class RvtOfflineConverterServiceTests : IDisposable
 
         // Assert
         Assert.False(service.IsAvailable);
+        Assert.False(service.IsNativeDllAvailable);
         Assert.False(result.Success);
         Assert.False(result.WasCanceled);
-        Assert.Contains("rvt-gltf.exe", result.ErrorMessage);
+        Assert.Contains("viewlib_rvt.dll", result.ErrorMessage);
     }
 
     [Fact]

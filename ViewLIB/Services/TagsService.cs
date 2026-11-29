@@ -8,6 +8,7 @@ namespace ViewLIB.Services
 {
     public class TagsService
     {
+        private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
         private readonly string _filePath;
         private readonly object _sync = new();
         private Dictionary<string, List<string>> _tags; // key=filepath(lower), value=list of tags
@@ -35,15 +36,33 @@ namespace ViewLIB.Services
 
         public void AddTag(string fullPath, string tag)
         {
+            AddTags(fullPath, [tag]);
+        }
+
+        public void AddTags(string fullPath, IEnumerable<string> tagsToAdd)
+        {
             lock (_sync)
             {
                 var key = fullPath.ToLowerInvariant();
-                if (!_tags.ContainsKey(key))
-                    _tags[key] = new List<string>();
-
-                if (!_tags[key].Contains(tag, StringComparer.OrdinalIgnoreCase))
+                if (!_tags.TryGetValue(key, out var list))
                 {
-                    _tags[key].Add(tag);
+                    list = new List<string>();
+                    _tags[key] = list;
+                }
+
+                bool modified = false;
+                foreach (var tag in tagsToAdd)
+                {
+                    if (string.IsNullOrWhiteSpace(tag)) continue;
+                    if (!list.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    {
+                        list.Add(tag);
+                        modified = true;
+                    }
+                }
+
+                if (modified)
+                {
                     Save();
                 }
             }
@@ -114,7 +133,7 @@ namespace ViewLIB.Services
         {
             try
             {
-                var json = JsonSerializer.Serialize(_tags, new JsonSerializerOptions { WriteIndented = true });
+                var json = JsonSerializer.Serialize(_tags, JsonOptions);
                 File.WriteAllText(_filePath, json);
             }
             catch { }

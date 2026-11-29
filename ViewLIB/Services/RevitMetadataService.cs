@@ -59,9 +59,9 @@ public sealed class RevitFileMetadata
 
 /// <summary>
 /// Serviço responsável pela leitura nativa de arquivos <c>.rvt</c> e <c>.rfa</c>
-/// via container OLE/CFB (<see cref="CompoundFile"/>), sem dependência do Autodesk Revit.
+/// via container OLE/CFB (<see cref="RootStorage"/>), sem dependência do Autodesk Revit.
 /// </summary>
-public sealed class RevitMetadataService
+public sealed partial class RevitMetadataService
 {
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] PngIendTrailer = [0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
@@ -149,6 +149,21 @@ public sealed class RevitMetadataService
         return pngBytes;
     }
 
+    [GeneratedRegex(@"Format\s*:\s*(.+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex FormatFieldRegex();
+
+    [GeneratedRegex(@"(?:Revit\s+)?Build\s*:\s*(.+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex BuildFieldRegex();
+
+    [GeneratedRegex(@"Username\s*:\s*(.+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex UsernameFieldRegex();
+
+    [GeneratedRegex(@"Worksharing\s*:\s*(.+)", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex WorksharingFieldRegex();
+
+    [GeneratedRegex(@"\b(20\d{2})\b")]
+    private static partial Regex RevitYearRegex();
+
     private static RevitBasicInfo? ParseBasicInfoBytes(byte[]? streamBytes)
     {
         if (streamBytes == null || streamBytes.Length == 0)
@@ -158,10 +173,10 @@ public sealed class RevitMetadataService
         if (string.IsNullOrWhiteSpace(text))
             return null;
 
-        string? format = MatchField(text, @"Format\s*:\s*(.+)");
-        string? build = MatchField(text, @"(?:Revit\s+)?Build\s*:\s*(.+)");
-        string? username = MatchField(text, @"Username\s*:\s*(.+)");
-        string? worksharing = MatchField(text, @"Worksharing\s*:\s*(.+)");
+        string? format = MatchField(text, FormatFieldRegex());
+        string? build = MatchField(text, BuildFieldRegex());
+        string? username = MatchField(text, UsernameFieldRegex());
+        string? worksharing = MatchField(text, WorksharingFieldRegex());
 
         string? revitVersion = ExtractYearFromVersionText(format)
                                ?? ExtractYearFromVersionText(build)
@@ -393,20 +408,17 @@ public sealed class RevitMetadataService
         try
         {
             using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var cf = new CompoundFile(fs, CFSUpdateMode.ReadOnly, CFSConfiguration.Default);
+            using var root = RootStorage.Open(fs, StorageModeFlags.LeaveOpen);
 
-            var basicStream = cf.RootStorage.TryGetStream("BasicFileInfo");
-            var basicInfo = ParseBasicInfoBytes(basicStream?.GetData());
+            var basicInfo = ParseBasicInfoBytes(ReadStreamBytes(root, "BasicFileInfo"));
 
             RevitPartAtomInfo? partAtom = null;
             if (readPartAtom)
             {
-                var partAtomStream = cf.RootStorage.TryGetStream("PartAtom");
-                partAtom = ParsePartAtomBytes(partAtomStream?.GetData(), filePath);
+                partAtom = ParsePartAtomBytes(ReadStreamBytes(root, "PartAtom"), filePath);
             }
 
-            var previewStream = cf.RootStorage.TryGetStream("RevitPreview4.0");
-            var pngBytes = ExtractPngFromPreviewBytes(previewStream?.GetData(), filePath);
+            var pngBytes = ExtractPngFromPreviewBytes(ReadStreamBytes(root, "RevitPreview4.0"), filePath);
 
             return (basicInfo, partAtom, pngBytes);
         }
@@ -425,15 +437,33 @@ public sealed class RevitMetadataService
         try
         {
             using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var cf = new CompoundFile(fs, CFSUpdateMode.ReadOnly, CFSConfiguration.Default);
+            using var root = RootStorage.Open(fs, StorageModeFlags.LeaveOpen);
 
-            var cfStream = cf.RootStorage.TryGetStream(streamName);
-            return cfStream?.GetData();
+            return ReadStreamBytes(root, streamName);
         }
         catch (Exception ex)
         {
             LogWarning($"Falha ao ler stream OLE '{streamName}' de '{filePath}': {ex.Message}");
             return null;
+        }
+    }
+
+    private static byte[]? ReadStreamBytes(Storage storage, string streamName)
+    {
+        if (!storage.TryOpenStream(streamName, out var cfStream))
+            return null;
+
+        using (cfStream)
+        {
+            var data = new byte[cfStream.Length];
+            int totalRead = 0;
+            while (totalRead < data.Length)
+            {
+                int read = cfStream.Read(data, totalRead, data.Length - totalRead);
+                if (read <= 0) break;
+                totalRead += read;
+            }
+            return data;
         }
     }
 
@@ -488,9 +518,9 @@ public sealed class RevitMetadataService
         return utf8.Substring(xmlStart, xmlEnd - xmlStart + 1);
     }
 
-    private static string? MatchField(string text, string pattern)
+    private static string? MatchField(string text, Regex regex)
     {
-        var match = Regex.Match(text, pattern, RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        var match = regex.Match(text);
         if (!match.Success)
             return null;
 
@@ -503,38 +533,20 @@ public sealed class RevitMetadataService
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
-        var match = Regex.Match(value, @"\b(20\d{2})\b");
+        var match = RevitYearRegex().Match(value);
         return match.Success ? match.Groups[1].Value : null;
     }
 
     private static int FindSequence(byte[] buffer, byte[] pattern, int startIndex)
     {
-        int limit = buffer.Length - pattern.Length;
-        for (int i = startIndex; i <= limit; i++)
-        {
-            bool matched = true;
-            for (int j = 0; j < pattern.Length; j++)
-            {
-                if (buffer[i + j] != pattern[j])
-                {
-                    matched = false;
-                    break;
-                }
-            }
-            if (matched)
-                return i;
-        }
-        return -1;
+        int index = buffer.AsSpan(startIndex).IndexOf(pattern);
+        return index >= 0 ? startIndex + index : -1;
     }
 
     public static string ComputeFileHash(string filePath)
     {
-        using var sha256 = SHA256.Create();
-        var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(filePath.ToLowerInvariant()));
-        var sb = new StringBuilder(hashBytes.Length * 2);
-        foreach (var b in hashBytes)
-            sb.Append(b.ToString("x2"));
-        return sb.ToString();
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(filePath.ToLowerInvariant()));
+        return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 
     private void LogWarning(string message)

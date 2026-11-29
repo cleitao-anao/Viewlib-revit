@@ -35,11 +35,10 @@ public class RevitMetadataServiceTests : IDisposable
         ];
         byte[] trailing = [0xFF, 0xEE, 0xDD];
 
-        using (var cf = new CompoundFile())
+        using (var cf = RootStorage.Create(rfaPath))
         {
-            var stream = cf.RootStorage.AddStream("RevitPreview4.0");
-            stream.SetData([.. prefix, .. fakePng, .. trailing]);
-            cf.Save(rfaPath);
+            using var stream = cf.CreateStream("RevitPreview4.0");
+            stream.Write([.. prefix, .. fakePng, .. trailing]);
         }
 
         // Act
@@ -59,11 +58,10 @@ public class RevitMetadataServiceTests : IDisposable
         byte[] utf16 = Encoding.Unicode.GetBytes(content);
         byte[] prefixWithBom = [0x10, 0x00, 0x00, 0x00, 0xFF, 0xFE];
 
-        using (var cf = new CompoundFile())
+        using (var cf = RootStorage.Create(rvtPath))
         {
-            var stream = cf.RootStorage.AddStream("BasicFileInfo");
-            stream.SetData([.. prefixWithBom, .. utf16]);
-            cf.Save(rvtPath);
+            using var stream = cf.CreateStream("BasicFileInfo");
+            stream.Write([.. prefixWithBom, .. utf16]);
         }
 
         // Act
@@ -101,11 +99,10 @@ public class RevitMetadataServiceTests : IDisposable
             </entry>
             """;
 
-        using (var cf = new CompoundFile())
+        using (var cf = RootStorage.Create(rfaPath))
         {
-            var stream = cf.RootStorage.AddStream("PartAtom");
-            stream.SetData(Encoding.UTF8.GetBytes(xml));
-            cf.Save(rfaPath);
+            using var stream = cf.CreateStream("PartAtom");
+            stream.Write(Encoding.UTF8.GetBytes(xml));
         }
 
         // Act
@@ -138,10 +135,10 @@ public class RevitMetadataServiceTests : IDisposable
     {
         // Arrange
         string rfaPath = Path.Combine(_tempDir, "cached.rfa");
-        using (var cf = new CompoundFile())
+        using (var cf = RootStorage.Create(rfaPath))
         {
-            cf.RootStorage.AddStream("BasicFileInfo").SetData(Encoding.Unicode.GetBytes("Format: 2023\r\n"));
-            cf.Save(rfaPath);
+            using var stream = cf.CreateStream("BasicFileInfo");
+            stream.Write(Encoding.Unicode.GetBytes("Format: 2023\r\n"));
         }
 
         // Act 1: First extraction
@@ -150,10 +147,10 @@ public class RevitMetadataServiceTests : IDisposable
         Assert.Equal("2023", first.RevitVersion);
 
         // Act 2: Modify file on disk -> cache must invalidate
-        using (var cf = new CompoundFile())
+        using (var cf = RootStorage.Create(rfaPath))
         {
-            cf.RootStorage.AddStream("BasicFileInfo").SetData(Encoding.Unicode.GetBytes("Format: 2025\r\n"));
-            cf.Save(rfaPath);
+            using var stream = cf.CreateStream("BasicFileInfo");
+            stream.Write(Encoding.Unicode.GetBytes("Format: 2025\r\n"));
         }
         File.SetLastWriteTimeUtc(rfaPath, first.SourceLastWriteUtc.AddMinutes(5));
 

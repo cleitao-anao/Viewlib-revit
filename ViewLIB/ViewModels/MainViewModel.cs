@@ -15,8 +15,9 @@ using ViewLIB.Services;
 
 namespace ViewLIB.ViewModels
 {
-    public partial class MainViewModel : ObservableObject
+    public partial class MainViewModel : ObservableObject, IDisposable
     {
+        private bool _disposed;
         // ─── Serviços ────────────────────────────────────────────────────────
         private readonly FolderScanService _folderScan = new();
         private readonly RvtOfflineConverterService _rvtOfflineConverter = new();
@@ -423,13 +424,15 @@ namespace ViewLIB.ViewModels
         private void AddNewTag()
         {
             if (string.IsNullOrWhiteSpace(NewTagInput) || _contextFileItemForTags == null) return;
-            _tagsService.AddTag(_contextFileItemForTags.FullPath, NewTagInput.Trim());
+            var newTag = NewTagInput.Trim();
+            _tagsService.AddTag(_contextFileItemForTags.FullPath, newTag);
+            _contextFileItemForTags.Tags = _tagsService.GetTags(_contextFileItemForTags.FullPath);
             NewTagInput = string.Empty;
             UpdateSelectedFileTags(_contextFileItemForTags);
             
             // Atualiza available tags
-            if (!AvailableTags.Contains(NewTagInput.Trim()))
-                AvailableTags.Add(NewTagInput.Trim());
+            if (!AvailableTags.Contains(newTag))
+                AvailableTags.Add(newTag);
         }
 
         // Add a helper for the modal to use
@@ -441,7 +444,8 @@ namespace ViewLIB.ViewModels
                 _tagsService.RemoveTag(_contextFileItemForTags.FullPath, tag);
             else
                 _tagsService.AddTag(_contextFileItemForTags.FullPath, tag);
-            
+
+            _contextFileItemForTags.Tags = _tagsService.GetTags(_contextFileItemForTags.FullPath);
             UpdateSelectedFileTags(_contextFileItemForTags);
         }
 
@@ -706,13 +710,13 @@ namespace ViewLIB.ViewModels
                     return;
                 }
 
-                // Fallback sem rvt-gltf.exe: mostra miniatura nativa + metadados sem travar
+                // Fallback sem motor offline (viewlib_rvt.dll / rvt-gltf.exe): mostra miniatura nativa + metadados sem travar
                 if (!string.IsNullOrEmpty(item.ThumbnailPath) && File.Exists(item.ThumbnailPath))
                 {
                     IsUnsupportedFile = false;
                     Is3DMode = false;
                     LoadPhotoForCurrentFile();
-                    StatusMessage = $"{item.Name} — miniatura nativa exibida. Conversor offline (rvt-gltf.exe) não encontrado.";
+                    StatusMessage = $"{item.Name} — miniatura nativa exibida. Motor 3D offline (viewlib_rvt.dll) não encontrado.";
                     return;
                 }
             }
@@ -762,7 +766,7 @@ namespace ViewLIB.ViewModels
                 item.ConversionStatus = Models.ConversionStatus.Converted;
                 item.ConversionErrorMessage = null;
                 Is3DMode = true;
-                StatusMessage = $"{item.Name} — {meshes.Count} mesh(es) carregado(s) via conversão offline.";
+                StatusMessage = $"{item.Name} — {meshes.Count} mesh(es) carregado(s) via {_modelLoader.OfflineConverterEngineName}.";
             }
             finally
             {
@@ -1333,8 +1337,8 @@ namespace ViewLIB.ViewModels
                 var metadata = await _revitMetadataService.GetOrExtractMetadataAsync(fileItem.FullPath);
                 if (metadata != null)
                 {
-                    foreach (var tag in metadata.SuggestedTags)
-                        _tagsService.AddTag(fileItem.FullPath, tag);
+                    if (metadata.SuggestedTags.Count > 0)
+                        _tagsService.AddTags(fileItem.FullPath, metadata.SuggestedTags);
 
                     ApplyExtractedMetadataToItem(fileItem, metadata);
                     if (SelectedFile == fileItem)
@@ -1368,11 +1372,32 @@ namespace ViewLIB.ViewModels
                 }
             }
 
-            var dispatcher = System.Windows.Application.Current?.Dispatcher;
-            if (dispatcher == null || dispatcher.CheckAccess())
-                Update();
-            else
-                dispatcher.Invoke(Update);
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher == null || dispatcher.CheckAccess())
+                    Update();
+                else
+                    dispatcher.Invoke(Update);
+            }
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+
+                _conversionService.ConversionCompleted -= OnConversionCompleted;
+                _conversionService.IsConvertingChanged -= OnIsConvertingChanged;
+
+                _hydrationCts?.Cancel();
+                _hydrationCts?.Dispose();
+                _hydrationCts = null;
+
+                _rvtConversionCts?.Cancel();
+                _rvtConversionCts?.Dispose();
+                _rvtConversionCts = null;
+
+                _conversionService.Dispose();
+                ClearSceneModels();
+                (EffectsManager as IDisposable)?.Dispose();
+            }
         }
-    }
 }

@@ -79,8 +79,7 @@ namespace ViewLIB.Services
 
                     if (tagsService != null && metadata.SuggestedTags.Count > 0)
                     {
-                        foreach (var tag in metadata.SuggestedTags)
-                            tagsService.AddTag(fileItem.FullPath, tag);
+                        tagsService.AddTags(fileItem.FullPath, metadata.SuggestedTags);
                     }
 
                     onItemHydrated?.Invoke(fileItem, metadata);

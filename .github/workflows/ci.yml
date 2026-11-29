@@ -45,6 +45,15 @@ jobs:
       with:
         dotnet-version: '8.0.x'
 
+    - name: Setup Rust (for viewlib_rvt.dll)
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: x86_64-pc-windows-msvc
+
+    - name: Build Native Revit Converter (viewlib_rvt.dll)
+      working-directory: ViewLIB.RvtNative
+      run: cargo build --release --target x86_64-pc-windows-msvc
+
     # Extrair versão da tag (remove o prefixo 'v')
     - name: Extract version from tag
       id: version

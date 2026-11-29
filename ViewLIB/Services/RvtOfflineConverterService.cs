@@ -28,7 +28,8 @@ internal sealed class GlbCacheMeta
 
 /// <summary>
 /// Gerencia a conversão offline de arquivos <c>.rvt</c> para <c>.glb</c>
-/// usando o binário externo <c>rvt-gltf.exe</c> (sem necessidade do Autodesk Revit).
+/// utilizando prioritariamente a biblioteca nativa <c>viewlib_rvt.dll</c> (Rust / BIMCraft, em processo)
+/// e, como fallback opcional, o executável externo <c>Tools/rvt-gltf.exe</c> (sem necessidade do Autodesk Revit).
 /// </summary>
 public sealed class RvtOfflineConverterService
 {
@@ -36,12 +37,21 @@ public sealed class RvtOfflineConverterService
 
     private readonly string _modelsCacheDir;
     private readonly string _logFilePath;
+    private readonly bool _allowNativeDll;
 
-    /// <summary>Caminho esperado para o executável <c>rvt-gltf.exe</c>.</summary>
+    /// <summary>Caminho esperado para o executável legado <c>rvt-gltf.exe</c> (fallback).</summary>
     public string ToolPath { get; }
 
-    /// <summary>Indica se o binário <c>rvt-gltf.exe</c> está disponível no disco.</summary>
-    public bool IsAvailable => !string.IsNullOrWhiteSpace(ToolPath) && File.Exists(ToolPath);
+    /// <summary>Indica se a DLL nativa <c>viewlib_rvt.dll</c> está carregada em processo.</summary>
+    public bool IsNativeDllAvailable => _allowNativeDll && NativeRevitInterop.IsAvailable();
+
+    /// <summary>Indica se o conversor offline (DLL nativa ou executável fallback) está disponível.</summary>
+    public bool IsAvailable => IsNativeDllAvailable || (!string.IsNullOrWhiteSpace(ToolPath) && File.Exists(ToolPath));
+
+    /// <summary>Nome do motor offline ativo no momento.</summary>
+    public string EngineName => IsNativeDllAvailable
+        ? (NativeRevitInterop.GetVersion() ?? "viewlib_rvt.dll (BIMCraft)")
+        : (!string.IsNullOrWhiteSpace(ToolPath) && File.Exists(ToolPath) ? Path.GetFileName(ToolPath) : "Indisponível");
 
     /// <summary>Timeout máximo para conversão de um arquivo <c>.rvt</c> (padrão: 3 minutos).</summary>
     public TimeSpan ConversionTimeout { get; set; } = TimeSpan.FromMinutes(3);
@@ -49,16 +59,18 @@ public sealed class RvtOfflineConverterService
     public RvtOfflineConverterService()
         : this(
             Path.Combine(AppContext.BaseDirectory, "Tools", "rvt-gltf.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "Cache"))
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "Cache"),
+            allowNativeDll: true)
     {
     }
 
-    public RvtOfflineConverterService(string toolPath, string cacheRootDir)
+    public RvtOfflineConverterService(string toolPath, string cacheRootDir, bool allowNativeDll = false)
     {
         if (string.IsNullOrWhiteSpace(cacheRootDir))
             throw new ArgumentException("Cache directory cannot be empty.", nameof(cacheRootDir));
 
         ToolPath = toolPath ?? string.Empty;
+        _allowNativeDll = allowNativeDll;
         _modelsCacheDir = Path.Combine(cacheRootDir, "Models");
         _logFilePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -130,13 +142,13 @@ public sealed class RvtOfflineConverterService
             };
         }
 
-        // 2. Verificar disponibilidade do binário externo
+        // 2. Verificar disponibilidade do motor offline (DLL nativa ou fallback CLI)
         if (!IsAvailable)
         {
             return new RvtConversionResult
             {
                 Success = false,
-                ErrorMessage = "Conversor offline (Tools/rvt-gltf.exe) não encontrado."
+                ErrorMessage = $"Motor de conversão offline ({NativeRevitInterop.LibraryName} ou Tools/rvt-gltf.exe) não encontrado."
             };
         }
 
@@ -146,6 +158,19 @@ public sealed class RvtOfflineConverterService
         string tempGlbPath = Path.Combine(_modelsCacheDir, $"{hash}.{Guid.NewGuid():N}.tmp.glb");
         string metaPath = Path.Combine(_modelsCacheDir, $"{hash}.meta.json");
 
+        // 3. Caminho preferencial: conversão em processo via viewlib_rvt.dll (Rust / BIMCraft)
+        if (IsNativeDllAvailable)
+        {
+            return await ConvertViaNativeDllAsync(
+                rvtFilePath,
+                sourceInfo,
+                tempGlbPath,
+                finalGlbPath,
+                metaPath,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        // 4. Fallback legado: processo externo rvt-gltf.exe
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(ConversionTimeout);
 
@@ -241,13 +266,95 @@ public sealed class RvtOfflineConverterService
         finally
         {
             process?.Dispose();
-            try
-            {
-                if (File.Exists(tempGlbPath))
-                    File.Delete(tempGlbPath);
-            }
-            catch { }
+            TryDeleteFile(tempGlbPath);
         }
+    }
+
+    private async Task<RvtConversionResult> ConvertViaNativeDllAsync(
+        string rvtFilePath,
+        FileInfo sourceInfo,
+        string tempGlbPath,
+        string finalGlbPath,
+        string metaPath,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (code, err) = await Task.Run(
+                () => NativeRevitInterop.ConvertToGlb(rvtFilePath, tempGlbPath),
+                cancellationToken).ConfigureAwait(false);
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return new RvtConversionResult
+                {
+                    Success = false,
+                    WasCanceled = true,
+                    ErrorMessage = "Conversão cancelada."
+                };
+            }
+
+            if (code != NativeRevitInterop.ErrOk || !File.Exists(tempGlbPath))
+            {
+                string detail = string.IsNullOrWhiteSpace(err) ? $"Código de erro {code}." : err;
+                Log($"Falha na conversão nativa ({EngineName}) para '{rvtFilePath}': {detail}");
+                return new RvtConversionResult
+                {
+                    Success = false,
+                    ErrorMessage = detail
+                };
+            }
+
+            if (File.Exists(finalGlbPath))
+                File.Delete(finalGlbPath);
+            File.Move(tempGlbPath, finalGlbPath);
+
+            var meta = new GlbCacheMeta
+            {
+                SourceLastWriteUtc = sourceInfo.LastWriteTimeUtc,
+                SourceFileSize = sourceInfo.Length
+            };
+            File.WriteAllText(metaPath, JsonSerializer.Serialize(meta, JsonOptions), Encoding.UTF8);
+
+            return new RvtConversionResult
+            {
+                Success = true,
+                GlbPath = finalGlbPath,
+                FromCache = false
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            return new RvtConversionResult
+            {
+                Success = false,
+                WasCanceled = true,
+                ErrorMessage = "Conversão cancelada."
+            };
+        }
+        catch (Exception ex)
+        {
+            Log($"Erro inesperado na conversão nativa para '{rvtFilePath}': {ex.Message}");
+            return new RvtConversionResult
+            {
+                Success = false,
+                ErrorMessage = $"Erro ao converter .rvt: {ex.Message}"
+            };
+        }
+        finally
+        {
+            TryDeleteFile(tempGlbPath);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch { }
     }
 
     /// <summary>

@@ -19,19 +19,8 @@ namespace ViewLIB.Services
             }
         }
 
-        private string ComputeHash(string input)
-        {
-            using (var sha256 = SHA256.Create())
-            {
-                var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(input.ToLowerInvariant()));
-                var sb = new StringBuilder();
-                foreach (var b in hashBytes)
-                {
-                    sb.Append(b.ToString("x2"));
-                }
-                return sb.ToString();
-            }
-        }
+        private static string ComputeHash(string input) =>
+            RevitMetadataService.ComputeFileHash(input);
 
         public string? GetCachePath(string sourceFilePath)
         {

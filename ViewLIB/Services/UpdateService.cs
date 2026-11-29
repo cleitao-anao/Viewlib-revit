@@ -20,15 +20,27 @@ public class UpdateInfo
 
 public static class UpdateService
 {
+    private static readonly HttpClient SharedHttpClient = CreateHttpClient();
+
+    private static HttpClient CreateHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        };
+        var client = new HttpClient(handler)
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ViewLIB-UpdateChecker", "1.0"));
+        return client;
+    }
+
     public static async Task<UpdateInfo?> CheckForUpdatesAsync()
     {
         try
         {
-            using var client = new HttpClient();
-            // Header obrigatório pela API do GitHub
-            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ViewLIB-UpdateChecker", "1.0"));
-
-            var response = await client.GetAsync("https://api.github.com/repos/cleitao-anao/Viewlib-revit/releases/latest");
+            using var response = await SharedHttpClient.GetAsync("https://api.github.com/repos/cleitao-anao/Viewlib-revit/releases/latest").ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 return null;
 
@@ -90,10 +102,7 @@ public static class UpdateService
     {
         try
         {
-            using var client = new HttpClient();
-            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("ViewLIB-UpdateChecker", "1.0"));
-
-            using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await SharedHttpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var totalBytes = response.Content.Headers.ContentLength ?? -1L;
@@ -120,7 +129,7 @@ public static class UpdateService
                     await fileStream.WriteAsync(buffer, 0, read);
                     totalRead += read;
 
-                    if (canReportProgress)
+                    if (canReportProgress && progress != null)
                     {
                         progress.Report((double)totalRead / totalBytes * 100);
                     }

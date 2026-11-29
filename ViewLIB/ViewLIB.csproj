@@ -21,7 +21,7 @@
         <PrivateAssets>none</PrivateAssets>
       </PackageReference>
       <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.142" />
-      <PackageReference Include="OpenMcdf" Version="2.3.1" />
+      <PackageReference Include="OpenMcdf" Version="3.4.0" />
       <PackageReference Include="SharpDX" Version="4.2.0" />
       <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
       <PackageReference Include="SharpGLTF.Core" Version="1.0.6" />
@@ -38,6 +38,18 @@
 
     <ItemGroup Condition="Exists('Tools')">
         <None Include="Tools\**">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('..\ViewLIB.RvtNative\target\x86_64-pc-windows-msvc\release\viewlib_rvt.dll')">
+        <None Include="..\ViewLIB.RvtNative\target\x86_64-pc-windows-msvc\release\viewlib_rvt.dll" Link="viewlib_rvt.dll">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
+    <ItemGroup Condition="Exists('..\THIRD_PARTY_NOTICES.txt')">
+        <None Include="..\THIRD_PARTY_NOTICES.txt" Link="THIRD_PARTY_NOTICES.txt">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>

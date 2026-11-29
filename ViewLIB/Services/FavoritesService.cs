@@ -7,6 +7,7 @@ namespace ViewLIB.Services
 {
     public class FavoritesService
     {
+        private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
         private readonly string _filePath;
         private HashSet<string> _favorites;
 
@@ -67,7 +68,7 @@ namespace ViewLIB.Services
         {
             try
             {
-                var json = JsonSerializer.Serialize(_favorites.ToList(), new JsonSerializerOptions { WriteIndented = true });
+                var json = JsonSerializer.Serialize(_favorites.ToList(), JsonOptions);
                 File.WriteAllText(_filePath, json);
             }
             catch { }
