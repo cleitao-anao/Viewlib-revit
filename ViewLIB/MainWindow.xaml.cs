@@ -83,7 +83,8 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Controls.TreeViewItem tvi)
         {
-            tvi.Background = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#2A2F2A"));
+            tvi.Background = TryFindResource("HoverBg") as System.Windows.Media.Brush
+                ?? new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#2A2F2A"));
             e.Handled = true;
         }
     }
@@ -92,7 +93,7 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Controls.TreeViewItem tvi)
         {
-            tvi.Background = System.Windows.Media.Brushes.Transparent;
+            tvi.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
             e.Handled = true;
         }
     }
@@ -101,7 +102,7 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Controls.TreeViewItem tvi)
         {
-            tvi.Background = System.Windows.Media.Brushes.Transparent;
+            tvi.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
             
             if (e.Data.GetDataPresent(DataFormats.StringFormat))
             {
@@ -141,5 +142,11 @@ public partial class MainWindow : Window
     protected override void OnPropertyChanged(System.Windows.DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        (DataContext as IDisposable)?.Dispose();
+        base.OnClosed(e);
     }
 }

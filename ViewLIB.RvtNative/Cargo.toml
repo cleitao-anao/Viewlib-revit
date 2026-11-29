@@ -1,0 +1,21 @@
+[package]
+name = "viewlib_rvt"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Native Windows DLL bridge for ViewLIB offline Revit (.rvt / .rfa) to glTF (.glb) conversion powered by BIMCraft."
+
+[lib]
+name = "viewlib_rvt"
+crate-type = ["cdylib"]
+
+[dependencies]
+bimcraft-core = { git = "https://github.com/IPedrax/BIMCraft.git", rev = "f902289cc037272254b51b834d9f81f97192520b" }
+bimcraft-rvt  = { git = "https://github.com/IPedrax/BIMCraft.git", rev = "f902289cc037272254b51b834d9f81f97192520b" }
+memchr = "2"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = "symbols"

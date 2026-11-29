@@ -14,32 +14,37 @@ namespace ViewLIB.RevitAddin
         private readonly Document _doc;
         private readonly string _outputPath;
 
-        private SceneBuilder _sceneBuilder;
-        private Stack<Transform> _transformStack = new Stack<Transform>();
-        private MaterialBuilder? _currentMaterial;
-        private Color _currentColor = new Color(192, 192, 192); // Cinza padrão
+        private readonly SceneBuilder _sceneBuilder = new();
+        private readonly Stack<Transform> _transformStack = new();
+        private readonly Dictionary<int, MaterialBuilder> _materialCache = new();
+        private readonly MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty> _meshBuilder = new("revit_scene");
+
+        private MaterialBuilder _currentMaterial;
+        private Color _currentColor = new(192, 192, 192); // Cinza padrão
+        private bool _hasGeometry;
 
         public GltfExportContext(Document doc, string outputPath)
         {
             _doc = doc;
             _outputPath = outputPath;
-            _sceneBuilder = new SceneBuilder();
             _transformStack.Push(Transform.Identity);
+            _currentMaterial = GetOrCreateMaterial(_currentColor);
         }
 
         public bool Start() => true;
 
         public void Finish()
         {
-            if (_sceneBuilder == null) return;
+            if (_hasGeometry)
+            {
+                _sceneBuilder.AddRigidMesh(_meshBuilder, Matrix4x4.Identity);
+            }
             var model = _sceneBuilder.ToGltf2();
             model.SaveGLB(_outputPath);
         }
 
         public void OnPolymesh(PolymeshTopology node)
         {
-            var meshBuilder = new MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>("mesh");
-
             var currentTransform = _transformStack.Peek();
 
             // Obter vértices (convertidos para metros e Y-up)
@@ -51,6 +56,15 @@ namespace ViewLIB.RevitAddin
                 vertices[i] = ConvertToGlbCoordinates(pt);
             }
 
+            // Aplicar cor do material atual
+            var color = new Vector4(
+                _currentColor.Red / 255f,
+                _currentColor.Green / 255f,
+                _currentColor.Blue / 255f,
+                1.0f);
+
+            var primitive = _meshBuilder.UsePrimitive(_currentMaterial);
+
             // Adicionar triângulos
             foreach (var facet in node.GetFacets())
             {
@@ -58,40 +72,43 @@ namespace ViewLIB.RevitAddin
                 var v1 = vertices[facet.V2];
                 var v2 = vertices[facet.V3];
 
-                // Calcular normal simples
-                var normal = Vector3.Normalize(Vector3.Cross(v1 - v0, v2 - v0));
-                
-                // Aplicar cor do material atual
-                var color = new Vector4(
-                    _currentColor.Red / 255f, 
-                    _currentColor.Green / 255f, 
-                    _currentColor.Blue / 255f, 
-                    1.0f);
+                var cross = Vector3.Cross(v1 - v0, v2 - v0);
+                if (cross.LengthSquared() < 1e-12f)
+                    continue; // Ignora triângulos degenerados
+
+                var normal = Vector3.Normalize(cross);
 
                 var vp0 = new VertexPositionNormal(v0, normal);
                 var vp1 = new VertexPositionNormal(v1, normal);
                 var vp2 = new VertexPositionNormal(v2, normal);
 
-                var vt0 = new VertexColor1Texture1(color, Vector2.Zero);
-                var vt1 = new VertexColor1Texture1(color, Vector2.Zero);
-                var vt2 = new VertexColor1Texture1(color, Vector2.Zero);
+                var vt = new VertexColor1Texture1(color, Vector2.Zero);
 
-                meshBuilder.UsePrimitive(_currentMaterial).AddTriangle((vp0, vt0), (vp1, vt1), (vp2, vt2));
+                primitive.AddTriangle((vp0, vt), (vp1, vt), (vp2, vt));
+                _hasGeometry = true;
             }
-
-            _sceneBuilder.AddRigidMesh(meshBuilder, Matrix4x4.Identity);
         }
 
         public void OnMaterial(MaterialNode node)
         {
-            _currentColor = node.Color;
-            
-            _currentMaterial = new MaterialBuilder()
-                .WithBaseColor(new Vector4(
-                    _currentColor.Red / 255f, 
-                    _currentColor.Green / 255f, 
-                    _currentColor.Blue / 255f, 
-                    1.0f));
+            _currentColor = node.Color.IsValid ? node.Color : new Color(192, 192, 192);
+            _currentMaterial = GetOrCreateMaterial(_currentColor);
+        }
+
+        private MaterialBuilder GetOrCreateMaterial(Color color)
+        {
+            int key = (color.Red << 16) | (color.Green << 8) | color.Blue;
+            if (!_materialCache.TryGetValue(key, out var mat))
+            {
+                mat = new MaterialBuilder($"mat_{color.Red}_{color.Green}_{color.Blue}")
+                    .WithBaseColor(new Vector4(
+                        color.Red / 255f,
+                        color.Green / 255f,
+                        color.Blue / 255f,
+                        1.0f));
+                _materialCache[key] = mat;
+            }
+            return mat;
         }
 
         public RenderNodeAction OnInstanceBegin(InstanceNode node)

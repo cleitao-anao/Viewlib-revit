@@ -1,0 +1,27 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+
+ViewLIB incorporates or links against the following third-party open-source components:
+
+==============================================================================
+1. BIMCraft (`bimcraft-rvt` and `bimcraft-core`, including vendored B-Rep modules)
+==============================================================================
+Source: https://github.com/IPedrax/BIMCraft
+Copyright (c) 2026 IPedrax and the BIMCraft contributors
+License: Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+Vendored files in `ViewLIB.RvtNative/src/rvt_brep/` (`graphics.rs`, `placement.rs`, `shapes.rs`)
+were adapted from `crates/rvt/src/` at commit f902289cc037272254b51b834d9f81f97192520b
+to support standalone `.rfa` family B-Rep extraction in ViewLIB.
+
+==============================================================================
+2. rvt-rs (upstream attribution notice carried by bimcraft-rvt under Apache-2.0 §4(d))
+==============================================================================
+Source: https://github.com/DrunkOnJava/rvt-rs
+Copyright 2026 Griffin Long
+License: Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+==============================================================================
+Trademarks
+==============================================================================
+"Autodesk" and "Revit" are registered trademarks of Autodesk, Inc. ViewLIB is
+not affiliated with, endorsed by, or sponsored by Autodesk.

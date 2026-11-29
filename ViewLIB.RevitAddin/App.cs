@@ -60,9 +60,9 @@ namespace ViewLIB.RevitAddin
             return Result.Succeeded;
         }
 
-        private void Application_Idling(object sender, Autodesk.Revit.UI.Events.IdlingEventArgs e)
+        private void Application_Idling(object? sender, Autodesk.Revit.UI.Events.IdlingEventArgs e)
         {
-            var uiapp = sender as UIApplication;
+            if (sender is not UIApplication uiapp) return;
             uiapp.Idling -= Application_Idling; // Rodar apenas uma vez
             
             Log("Application_Idling triggered.");

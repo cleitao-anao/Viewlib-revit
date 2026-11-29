@@ -7,6 +7,7 @@ using System.Text.Json;
 using Microsoft.Win32;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
 
@@ -64,12 +65,13 @@ namespace ViewLIB.RevitAddin
             if (!Directory.Exists(cacheDir))
                 Directory.CreateDirectory(cacheDir);
 
-            // Ignorar caixas de diálogo temporariamente
+            // Ignorar caixas de diálogo e avisos temporariamente
             uiapp.DialogBoxShowing += Uiapp_DialogBoxShowing;
+            uiapp.Application.FailuresProcessing += Application_FailuresProcessing;
 
             foreach (var file in files)
             {
-                Document doc = null;
+                Document? doc = null;
                 try
                 {
                     // Abrir em modo invisível
@@ -98,6 +100,7 @@ namespace ViewLIB.RevitAddin
                 }
             }
 
+            uiapp.Application.FailuresProcessing -= Application_FailuresProcessing;
             uiapp.DialogBoxShowing -= Uiapp_DialogBoxShowing;
 
             TaskDialog.Show("ViewLIB", $"Exportação concluída!\nSucesso: {successCount}\nErros: {errorCount}");
@@ -125,10 +128,11 @@ namespace ViewLIB.RevitAddin
 
                 App.Log($"Starting export for: {sourceFilePath}");
 
-                // Suprimir diálogos
+                // Suprimir diálogos e avisos de falha na abertura
                 uiapp.DialogBoxShowing += Uiapp_DialogBoxShowing;
+                uiapp.Application.FailuresProcessing += Application_FailuresProcessing;
 
-                Document rvtDoc = null;
+                Document? rvtDoc = null;
                 try
                 {
                     var openOptions = new OpenOptions();
@@ -155,6 +159,7 @@ namespace ViewLIB.RevitAddin
                 finally
                 {
                     if (rvtDoc != null) rvtDoc.Close(false);
+                    uiapp.Application.FailuresProcessing -= Application_FailuresProcessing;
                     uiapp.DialogBoxShowing -= Uiapp_DialogBoxShowing;
                 }
 
@@ -167,10 +172,16 @@ namespace ViewLIB.RevitAddin
             }
         }
 
+        private void Application_FailuresProcessing(object? sender, FailuresProcessingEventArgs e)
+        {
+            var accessor = e.GetFailuresAccessor();
+            accessor.DeleteAllWarnings();
+        }
+
         private void Uiapp_DialogBoxShowing(object? sender, DialogBoxShowingEventArgs e)
         {
             // Tenta fechar qualquer aviso ou diálogo que apareça (ex: arquivo foi atualizado)
-            if (e is TaskDialogShowingEventArgs te)
+            if (e is TaskDialogShowingEventArgs)
             {
                 e.OverrideResult(1001); // 1001 = IDOK, ou simula o clique padrão
             }
@@ -192,6 +203,25 @@ namespace ViewLIB.RevitAddin
                 .Cast<View3D>()
                 .FirstOrDefault(v => !v.IsTemplate && v.IsAssemblyView == false);
 
+            // Se o documento (ex: família .rfa) não tiver View3D salva, cria uma vista 3D isométrica temporária
+            if (view3D == null)
+            {
+                var viewFamilyType = new FilteredElementCollector(doc)
+                    .OfClass(typeof(ViewFamilyType))
+                    .Cast<ViewFamilyType>()
+                    .FirstOrDefault(vft => vft.ViewFamily == ViewFamily.ThreeDimensional);
+
+                if (viewFamilyType != null)
+                {
+                    using var tx = new Transaction(doc, "Create Temp 3D View");
+                    if (tx.Start() == TransactionStatus.Started)
+                    {
+                        view3D = View3D.CreateIsometric(doc, viewFamilyType.Id);
+                        tx.Commit();
+                    }
+                }
+            }
+
             if (view3D == null)
             {
                 throw new InvalidOperationException("Nenhuma visualização 3D encontrada.");
@@ -206,18 +236,10 @@ namespace ViewLIB.RevitAddin
             exporter.Export(view3D);
         }
 
-        private string ComputeHash(string input)
+        private static string ComputeHash(string input)
         {
-            using (var sha256 = SHA256.Create())
-            {
-                var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(input.ToLowerInvariant()));
-                var sb = new StringBuilder();
-                foreach (var b in hashBytes)
-                {
-                    sb.Append(b.ToString("x2"));
-                }
-                return sb.ToString();
-            }
+            var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(input.ToLowerInvariant()));
+            return Convert.ToHexString(hashBytes).ToLowerInvariant();
         }
     }
 }

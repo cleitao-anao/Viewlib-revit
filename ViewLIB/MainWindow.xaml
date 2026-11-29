@@ -219,27 +219,55 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0"
-                           Text="{Binding Extension, Converter={StaticResource ExtToIcon}}"
-                           FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                <!-- Badge de status de conversão -->
-                <TextBlock Grid.Column="0"
-                           Text="{Binding StatusIcon}"
-                           FontSize="7" 
-                           VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                           Margin="0,0,2,-2">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsConvertible}" Value="True">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <!-- Miniatura nativa (quando disponível) ou ícone da extensão -->
+                <Grid Grid.Column="0" Width="20" Height="20" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Extension, Converter={StaticResource ExtToIcon}}"
+                               FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Border CornerRadius="3" ClipToBounds="True">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Image Source="{Binding ThumbnailPath, TargetNullValue={x:Null}}"
+                               Stretch="UniformToFill"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Border>
+                    <!-- Badge de status de conversão -->
+                    <TextBlock Text="{Binding StatusIcon}"
+                               FontSize="7"
+                               VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                               Margin="0,0,-1,-2">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConvertible}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
                 <TextBlock Grid.Column="1" Text="{Binding Name}"
                            FontSize="12" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis">
@@ -255,8 +283,30 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
+                <!-- Badge de versão do Revit (RF02) -->
+                <Border Grid.Column="2"
+                        Background="{DynamicResource SearchBg}"
+                        CornerRadius="3" Padding="4,1" Margin="4,0,2,0"
+                        VerticalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RevitVersion}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding RevitVersion}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding RevitVersion}"
+                               Foreground="{DynamicResource TextSecondary}"
+                               FontSize="9" FontFamily="Segoe UI Semibold"/>
+                </Border>
                 <!-- Botão de Favorito ⭐ -->
-                <Button Grid.Column="2"
+                <Button Grid.Column="3"
                         Content="{Binding FavoriteIcon}"
                         FontSize="12"
                         Background="Transparent" BorderThickness="0"
@@ -706,6 +756,25 @@
                                        Foreground="{DynamicResource TextSecondary}"
                                        FontFamily="Segoe UI" FontSize="10"
                                        TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding SelectedFile.MetadataSummary}"
+                                       Foreground="{DynamicResource AccentGreen}"
+                                       FontFamily="Segoe UI" FontSize="11"
+                                       Margin="0,2,0,0"
+                                       TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedFile.MetadataSummary}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedFile}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
 
                         <!-- Botões de modo -->

@@ -3,6 +3,15 @@ $ErrorActionPreference = "Stop"
 # Set working directory to script location
 Set-Location $PSScriptRoot
 
+if (Get-Command "cargo" -ErrorAction SilentlyContinue) {
+    Write-Host "Building native Revit converter (viewlib_rvt.dll)..."
+    Push-Location ..\ViewLIB.RvtNative
+    cargo build --release --target x86_64-pc-windows-msvc
+    Pop-Location
+} else {
+    Write-Warning "Rust/Cargo not found. Skipping viewlib_rvt.dll native build (ViewLIB will build without the offline RVT DLL)."
+}
+
 Write-Host "Publishing ViewLIB..."
 dotnet publish ..\ViewLIB\ViewLIB.csproj -c Release -r win-x64 --self-contained true -o publish\ViewLIB
 

@@ -77,6 +77,52 @@ namespace ViewLIB.Models
         private string? _conversionErrorMessage;
 
         /// <summary>
+        /// Versão do Revit extraída nativamente do arquivo (ex: "2024").
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(MetadataSummary))]
+        private string? _revitVersion;
+
+        /// <summary>
+        /// Categoria extraída do PartAtom (arquivos .rfa).
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(MetadataSummary))]
+        private string? _revitCategory;
+
+        /// <summary>
+        /// Nome da família extraído do PartAtom.
+        /// </summary>
+        [ObservableProperty]
+        private string? _familyName;
+
+        /// <summary>
+        /// Lista de tipos da família extraídos do PartAtom.
+        /// </summary>
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(MetadataSummary))]
+        private List<string> _familyTypes = new();
+
+        public bool IsRfa => Extension.Equals(".rfa", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsRvt => Extension.Equals(".rvt", StringComparison.OrdinalIgnoreCase);
+
+        public string MetadataSummary
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(RevitVersion))
+                    parts.Add($"Revit {RevitVersion}");
+                if (!string.IsNullOrWhiteSpace(RevitCategory))
+                    parts.Add(RevitCategory);
+                if (FamilyTypes.Count > 0)
+                    parts.Add($"{FamilyTypes.Count} tipo(s)");
+                return string.Join(" • ", parts);
+            }
+        }
+
+        /// <summary>
         /// Indica se o arquivo é RFA ou RVT (candidato a conversão).
         /// </summary>
         public bool IsConvertible => Extension.Equals(".rfa", StringComparison.OrdinalIgnoreCase) ||

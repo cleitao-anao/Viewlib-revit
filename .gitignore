@@ -1,9 +1,13 @@
 bin/
 obj/
 /packages/
+.idea/
 riderModule.iml
 /_ReSharper.Cache
 
 # Installer Outputs
 Installer/publish/
 Installer/Output/
+
+# Rust Native Build Outputs
+ViewLIB.RvtNative/target/

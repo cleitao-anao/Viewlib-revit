@@ -6,13 +6,17 @@
 
 ## 🚀 Recursos Principais
 
-- **Visualizador 3D Integrado:** Renderização 3D de alta performance utilizando o HelixToolkit. Navegue, rotacione e dê zoom em modelos diretamente na interface.
-- **Gerenciador de Arquivos:** Explore pastas locais, visualize a árvore de arquivos e organize sua biblioteca CAD.
+- **Visualizador 3D Integrado:** Renderização 3D de alta performance utilizando o HelixToolkit (DirectX 11). Navegue, rotacione e dê zoom em modelos `.glb`, `.gltf`, `.obj`, `.rvt` e `.rfa` diretamente na interface.
+- **Leitura Nativa de Arquivos Revit (OLE/CFB):** Extrai instantaneamente miniaturas embutidas (`RevitPreview4.0`), versão/build do Revit (`BasicFileInfo`) e categorias/tipos de famílias (`PartAtom`) sem precisar do Autodesk Revit instalado.
+- **Conversão 3D Offline e Sob Demanda:**
+  - Conversão offline de projetos `.rvt` para `.glb` via `rvt-gltf.exe`.
+  - Conversão sob demanda ou em lote usando o Add-in integrado (`ViewLIB.RevitAddin`) quando o Revit está instalado.
+- **Gerenciador de Arquivos Completo:** Explore pastas locais com carregamento *lazy*, crie pastas, renomeie, exclua e mova arquivos via *Drag & Drop* preservando automaticamente todo o cache de miniaturas, tags, favoritos e modelos 3D.
 - **Metadados e Organização:**
   - Sistema de **Favoritos (⭐)** para encontrar arquivos rapidamente.
-  - Sistema de **Tags (🏷️)** para classificar famílias e componentes.
-- **Gerenciamento de Temas Dinâmico:** Suporte nativo a Temas (Padrão do Sistema, Cinza Escuro, Claro, e Verde Clássico). O aplicativo detecta e acompanha automaticamente o modo Claro/Escuro do Windows.
-- **Interface Premium:** Design fluido, cantos arredondados, customização total de barra de título, e animações sutis de hover baseadas em princípios modernos de UI.
+  - Sistema de **Tags (🏷️)** com sugestões automáticas baseadas na categoria e versão do Revit.
+- **Gerenciamento de Temas Dinâmico:** Suporte nativo a Temas (Padrão do Sistema, Cinza Escuro, Claro e Verde Clássico), acompanhando automaticamente o modo Claro/Escuro do Windows.
+- **Atualizador Automático & Instalador:** Verificação automática de novas versões via GitHub Releases e instalador Inno Setup que registra o Add-in do Revit automaticamente.
 
 ---
 
@@ -42,37 +46,34 @@
 - **Motor 3D:** `HelixToolkit.Wpf.SharpDX` para renderização acelerada por hardware (DirectX 11).
 - **Formatos XAML:** Estilização puramente nativa, com separação responsiva de ResourceDictionaries.
 
-### Estrutura do Projeto
+### Estrutura da Solução
 
 ```text
-ViewLIB/
-├── Models/           # Classes de domínio (FileItem, FolderItem, ComponentTag)
-├── ViewModels/       # Lógica de negócio e binding (MainViewModel)
-├── Services/         # Serviços isolados
-│   ├── ThemeManager.cs      # Lida com registro do Windows e troca de dicionários
-│   ├── AppSettings.cs       # Cache persistente (última pasta, preferências)
-│   ├── FolderScanService.cs # Escaneamento assíncrono de pastas locais
-│   └── ModelLoaderService.cs# Carregamento e conversão de arquivos 3D
-├── Themes/           # ResourceDictionaries de cores e variáveis CSS-like
-└── MainWindow.xaml   # Interface UI Principal
+Viewlib-revit/
+├── ViewLIB/                  # Aplicação Desktop WPF (.NET 8)
+│   ├── Converters/           # Conversores de binding XAML
+│   ├── Models/               # Classes de domínio (FileItem, FolderItem, ConversionStatus)
+│   ├── Services/             # Serviços isolados (OLE Metadata, ModelLoader, Tags, Favoritos, Update, etc.)
+│   ├── Themes/               # ResourceDictionaries (Dark, Light, Green)
+│   ├── ViewModels/           # Lógica de apresentação MVVM (MainViewModel)
+│   └── Views/                # Janelas secundárias (OnboardingWindow, UpdateWindow)
+├── ViewLIB.RevitAddin/       # Add-in do Autodesk Revit para exportação GLB em lote e sob demanda
+├── ViewLIB.Tests/            # Suíte de testes automatizados (xUnit)
+└── Installer/                # Script Inno Setup (ViewLIB.iss) e automação de build
 ```
 
-### Como Compilar
+### Como Compilar e Testar
 1. Clone o repositório.
-2. Certifique-se de ter o **Visual Studio 2022** (ou JetBrains Rider) com a carga de trabalho de "Desenvolvimento para Desktop com .NET".
-3. Restaure os pacotes NuGet:
+2. Certifique-se de ter o **.NET 8.0 SDK** instalado no Windows.
+3. Restaure os pacotes, compile e execute os testes:
    ```bash
-   dotnet restore
+   dotnet restore ViewLIB.sln
+   dotnet test ViewLIB.sln
    ```
-4. Compile e execute:
+4. Execute a aplicação:
    ```bash
    dotnet run --project ViewLIB/ViewLIB.csproj
    ```
-
-### Próximos Passos no Roadmap
-- [ ] Implementação de Instalador automatizado (Ex: Inno Setup) com registro de Extensão/Add-in para o Revit.
-- [ ] Atualizador Automático via API de Releases do GitHub.
-- [ ] Suporte a cache offline de miniaturas para leitura hiper-rápida.
 
 ---
 

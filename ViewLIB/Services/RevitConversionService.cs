@@ -17,6 +17,7 @@ namespace ViewLIB.Services
     public class RevitConversionService : IDisposable
     {
         // ─── Configurações ────────────────────────────────────────────────
+        private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
         private static readonly string AppDataDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB");
         private static readonly string CacheDir = Path.Combine(AppDataDir, "ModelCache");
@@ -204,7 +205,7 @@ namespace ViewLIB.Services
                 catch (OperationCanceledException)
                 {
                     // Timeout ou cancelamento manual
-                    try { _currentProcess.Kill(entireProcessTree: true); } catch { }
+                    try { _currentProcess?.Kill(entireProcessTree: true); } catch { }
                     errorMessage = cts.Token.IsCancellationRequested && !disposeCt.IsCancellationRequested
                         ? $"Conversão cancelada pelo usuário."
                         : $"Conversão excedeu o tempo limite de {ConversionTimeout.TotalMinutes:0} minutos.";
@@ -286,7 +287,7 @@ namespace ViewLIB.Services
                 sourceFilePath = sourceFilePath,
                 timestamp = DateTime.Now.ToString("o")
             };
-            string json = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true });
+            string json = JsonSerializer.Serialize(data, JsonOptions);
             File.WriteAllText(PendingExportPath, json, Encoding.UTF8);
         }
 
@@ -317,15 +318,8 @@ namespace ViewLIB.Services
 
         // ─── Hash (mesma lógica do ModelLoaderService) ─────────────────────
 
-        private static string ComputeHash(string input)
-        {
-            using var sha256 = SHA256.Create();
-            var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(input.ToLowerInvariant()));
-            var sb = new StringBuilder();
-            foreach (var b in hashBytes)
-                sb.Append(b.ToString("x2"));
-            return sb.ToString();
-        }
+        private static string ComputeHash(string input) =>
+            RevitMetadataService.ComputeFileHash(input);
 
         // ─── Dispose ──────────────────────────────────────────────────────
 
