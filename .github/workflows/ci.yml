@@ -115,6 +115,7 @@ jobs:
           - .NET 8.0 Desktop Runtime
         files: |
           Installer/Output/ViewLIB-Setup-${{ steps.version.outputs.VERSION }}.exe
+        fail_on_unmatched_files: true
         draft: false
         prerelease: false
       env:

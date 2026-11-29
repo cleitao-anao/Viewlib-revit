@@ -1,5 +1,7 @@
 #define MyAppName "ViewLIB"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
 #define MyAppPublisher "ViewLIB"
 #define MyAppURL "https://github.com/cleitao-anao/Viewlib-revit"
 #define MyAppExeName "ViewLIB.exe"
