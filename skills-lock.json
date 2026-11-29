@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "skills": {
+    "analyzing-dotnet-performance": {
+      "source": "dotnet/skills",
+      "commit": "a273ceb823340c260b796ef49113b399430472a9",
+      "sourceType": "github",
+      "skillPath": "plugins/dotnet-diag/skills/analyzing-dotnet-performance/SKILL.md",
+      "computedHash": "54439c853c77eb28c3ed44c12e2405d53409d37496b55b17fe386f0adc2ab85d"
+    },
+    "csharp-async": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/csharp-async/SKILL.md",
+      "computedHash": "5fd249fbacf89f08f93a2b8ede8cb030a7d7671577d829277a0042d5c89752c7"
+    },
+    "csharp-refactoring": {
+      "source": "dotnet/skills",
+      "commit": "a273ceb823340c260b796ef49113b399430472a9",
+      "sourceType": "github",
+      "skillPath": "plugins/dotnet/skills/csharp-refactoring/SKILL.md",
+      "computedHash": "32a0247c73bc42649c6de7fd54ac0f7b4dadc4f6d0968b155a12aec58f669dfc"
+    },
+    "csharp-xunit": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/csharp-xunit/SKILL.md",
+      "computedHash": "0b2a4fec896ffd99ee11fc47417705ad23e59575c1f67aa411abf3614743611e"
+    },
+    "dotnet-best-practices": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/dotnet-best-practices/SKILL.md",
+      "computedHash": "2e386d6bb04d6e0c706faa8755059d961c57d9319dab2ce19c41d28198cc7be9"
+    },
+    "dotnet-design-pattern-review": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/dotnet-design-pattern-review/SKILL.md",
+      "computedHash": "8e89f460772cab69a3fc66afb2a46ad58cef5259254d84eefc1b696ef1d04b1e"
+    },
+    "revit-addin-debugging": {
+      "source": "Nice3point/revit-skills",
+      "commit": "abc56575092af1ca143844be9a78f81d35396cc0",
+      "sourceType": "github",
+      "skillPath": "plugins/revit-solution/skills/revit-addin-debugging/SKILL.md",
+      "computedHash": "85a577428ebb921aefdb32cabb47b38134df08b9f0bcde95e626c8464c758342"
+    },
+    "revit-addin-publishing": {
+      "source": "Nice3point/revit-skills",
+      "commit": "abc56575092af1ca143844be9a78f81d35396cc0",
+      "sourceType": "github",
+      "skillPath": "plugins/revit-solution/skills/revit-addin-publishing/SKILL.md",
+      "computedHash": "20deb3d0eda47e94bc06972c6b0fe888c1934aeff4620f7805a64a5dcc8c023c"
+    },
+    "revit-api-references": {
+      "source": "Nice3point/revit-skills",
+      "commit": "abc56575092af1ca143844be9a78f81d35396cc0",
+      "sourceType": "github",
+      "skillPath": "plugins/revit-solution/skills/revit-api-references/SKILL.md",
+      "computedHash": "00ceb8ae170540744bac69a8742c386136350f0e4f79ff35fdcdcdeb0eebdbfc"
+    },
+    "revit-element-collector": {
+      "source": "Nice3point/revit-skills",
+      "commit": "abc56575092af1ca143844be9a78f81d35396cc0",
+      "sourceType": "github",
+      "skillPath": "plugins/revit-api/skills/revit-element-collector/SKILL.md",
+      "computedHash": "ba46efa2b078c95c48f4b9cff8230ce82cfae39a06a2823898fdcc551a4413cb"
+    },
+    "revit-failure-handling": {
+      "source": "Nice3point/revit-skills",
+      "commit": "abc56575092af1ca143844be9a78f81d35396cc0",
+      "sourceType": "github",
+      "skillPath": "plugins/revit-api/skills/revit-failure-handling/SKILL.md",
+      "computedHash": "9225688de0a624ab0690d3974a41eafc18dc8801a26599a1f53e3dd36347ce72"
+    },
+    "wpf-best-practices": {
+      "source": "jcurbelo/skills",
+      "commit": "6313e174f1eaef3e34ba0e466a47b12b688950d1",
+      "sourceType": "github",
+      "skillPath": "wpf-best-practices/SKILL.md",
+      "computedHash": "41327fb27da24625e1d407b759cdbc4778d1417629f70c7b98807c97fadac81a"
+    }
+  }
+}

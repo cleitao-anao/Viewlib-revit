@@ -19,12 +19,16 @@ namespace ViewLIB.ViewModels
     {
         // ─── Serviços ────────────────────────────────────────────────────────
         private readonly FolderScanService _folderScan = new();
-        private readonly ModelLoaderService _modelLoader = new();
+        private readonly RvtOfflineConverterService _rvtOfflineConverter = new();
+        private readonly ModelLoaderService _modelLoader;
         private readonly ThumbnailService _thumbnailService = new();
+        private readonly RevitMetadataService _revitMetadataService = new();
         private readonly FavoritesService _favoritesService = new();
         private readonly TagsService _tagsService = new();
         private readonly FileSystemService _fileSystem = new();
         private readonly RevitConversionService _conversionService = new();
+        private CancellationTokenSource? _hydrationCts;
+        private CancellationTokenSource? _rvtConversionCts;
 
         // ─── Modais (UI State) ───────────────────────────────────────────
         [ObservableProperty]
@@ -201,6 +205,7 @@ namespace ViewLIB.ViewModels
 
         public MainViewModel()
         {
+            _modelLoader = new ModelLoaderService(_rvtOfflineConverter);
             ThemeManager.Initialize();
             ThemeManager.ApplyTheme(SelectedTheme);
 
@@ -531,6 +536,7 @@ namespace ViewLIB.ViewModels
             _tagsService.RenameKey(oldPath, newPath);
             _favoritesService.RenameKey(oldPath, newPath);
             _thumbnailService.RenameCache(oldPath, newPath);
+            _revitMetadataService.RenameCache(oldPath, newPath);
             _modelLoader.RenameCache(oldPath, newPath);
         }
 
@@ -548,6 +554,22 @@ namespace ViewLIB.ViewModels
             {
                 // Do foto, volta pro 3D
                 _preferPhotoMode = false;
+
+                if (SelectedFile != null && SelectedFile.IsRfa && !_modelLoader.HasCachedModel(SelectedFile.FullPath))
+                {
+                    Is3DMode = true;
+                    IsUnsupportedFile = true;
+                    CanRenderSelectedNow = SelectedFile.CanRenderNow && _conversionService.IsRevitAvailable;
+                    StatusMessage = $"'{SelectedFile.Name}' — visualização 3D interativa de famílias (.rfa) requer conversão externa.";
+                    return;
+                }
+
+                if (SelectedFile != null && SelectedFile.IsRvt && !_modelLoader.HasCachedModel(SelectedFile.FullPath) && _modelLoader.IsOfflineRvtConverterAvailable)
+                {
+                    await LoadRvtOfflineAsync(SelectedFile);
+                    return;
+                }
+
                 Is3DMode = true;
 
                 // Carregar malhas 3D sob demanda caso tenham sido puladas no modo foto
@@ -582,8 +604,11 @@ namespace ViewLIB.ViewModels
         [RelayCommand]
         private void CancelConversion()
         {
+            _rvtConversionCts?.Cancel();
             _conversionService.CancelCurrent();
-            StatusMessage = "Cancelando conversão...";
+            IsConvertingOnDemand = false;
+            ConvertingFileName = null;
+            StatusMessage = "Conversão cancelada.";
         }
 
         [RelayCommand]
@@ -599,6 +624,12 @@ namespace ViewLIB.ViewModels
             }
 
             if (selectedItem is not FileItem item) return;
+
+            // Cancelar conversão offline em andamento se o usuário trocar de arquivo (RNF04)
+            // O Dispose do CTS é feito no finally de LoadRvtOfflineAsync para evitar ObjectDisposedException
+            _rvtConversionCts?.Cancel();
+            _rvtConversionCts = null;
+
             SelectedFile = item;
             PhotoImage = null;
 
@@ -632,18 +663,147 @@ namespace ViewLIB.ViewModels
                 return;
             }
 
+            // Garantir extração nativa de thumbnail e metadados para arquivos Revit (RF01, RF02)
+            if (item.IsConvertible)
+            {
+                await EnsureRevitMetadataLoadedAsync(item);
+                if (!ReferenceEquals(SelectedFile, item))
+                    return;
+            }
+
             // Se preferir modo foto, não perca tempo carregando 3D! Pule direto.
             if (_preferPhotoMode)
             {
                 IsUnsupportedFile = false;
                 Is3DMode = false;
-                StatusMessage = $"'{item.Name}' — modo foto.";
+                StatusMessage = string.IsNullOrEmpty(item.MetadataSummary)
+                    ? $"'{item.Name}' — modo foto."
+                    : $"{item.Name} ({item.MetadataSummary}) — modo foto.";
                 LoadPhotoForCurrentFile();
                 return;
             }
 
+            // RF04: Para .rfa sem malha em cache, exibir imediatamente miniatura + metadados sem tentar abrir o Revit
+            if (item.IsRfa && !_modelLoader.HasCachedModel(item.FullPath))
+            {
+                IsUnsupportedFile = false;
+                Is3DMode = false;
+                LoadPhotoForCurrentFile();
+
+                string metaSuffix = string.IsNullOrEmpty(item.MetadataSummary) ? string.Empty : $" ({item.MetadataSummary})";
+                StatusMessage = PhotoImage != null
+                    ? $"{item.Name}{metaSuffix} — miniatura nativa. Visualização 3D de famílias requer conversão externa."
+                    : $"{item.Name}{metaSuffix} — sem prévia embutida. Visualização 3D de famílias requer conversão externa.";
+                return;
+            }
+
+            // RF03: Para .rvt sem malha em cache, tentar conversão offline via rvt-gltf.exe
+            if (item.IsRvt && !_modelLoader.HasCachedModel(item.FullPath))
+            {
+                if (_modelLoader.IsOfflineRvtConverterAvailable)
+                {
+                    await LoadRvtOfflineAsync(item);
+                    return;
+                }
+
+                // Fallback sem rvt-gltf.exe: mostra miniatura nativa + metadados sem travar
+                if (!string.IsNullOrEmpty(item.ThumbnailPath) && File.Exists(item.ThumbnailPath))
+                {
+                    IsUnsupportedFile = false;
+                    Is3DMode = false;
+                    LoadPhotoForCurrentFile();
+                    StatusMessage = $"{item.Name} — miniatura nativa exibida. Conversor offline (rvt-gltf.exe) não encontrado.";
+                    return;
+                }
+            }
+
             // Se prefere modo 3D, carregamos as malhas 3D agora
             await Load3DMeshesAsync(item);
+        }
+
+        private async Task LoadRvtOfflineAsync(FileItem item)
+        {
+            var cts = new CancellationTokenSource();
+            _rvtConversionCts = cts;
+
+            IsUnsupportedFile = false;
+            IsConvertingOnDemand = true;
+            ConvertingFileName = item.Name;
+            item.ConversionStatus = Models.ConversionStatus.Converting;
+            StatusMessage = $"Convertendo {item.Name} para 3D offline...";
+
+            try
+            {
+                var (meshes, errorMessage, wasCanceled) = await _modelLoader.LoadRvtOfflineAsync(item.FullPath, cts.Token);
+                if (wasCanceled || cts.IsCancellationRequested)
+                    return;
+
+                if (meshes == null || meshes.Count == 0)
+                {
+                    item.ConversionStatus = Models.ConversionStatus.Error;
+                    item.ConversionErrorMessage = errorMessage;
+
+                    if (!string.IsNullOrEmpty(item.ThumbnailPath) && File.Exists(item.ThumbnailPath))
+                    {
+                        Is3DMode = false;
+                        LoadPhotoForCurrentFile();
+                        StatusMessage = $"Falha na conversão 3D ({errorMessage}) — exibindo miniatura nativa.";
+                    }
+                    else
+                    {
+                        IsUnsupportedFile = true;
+                        StatusMessage = errorMessage ?? $"Não foi possível converter '{item.Name}'.";
+                    }
+                    return;
+                }
+
+                ClearSceneModels();
+                PopulateSceneModels(meshes);
+                item.ConversionStatus = Models.ConversionStatus.Converted;
+                item.ConversionErrorMessage = null;
+                Is3DMode = true;
+                StatusMessage = $"{item.Name} — {meshes.Count} mesh(es) carregado(s) via conversão offline.";
+            }
+            finally
+            {
+                if (ReferenceEquals(_rvtConversionCts, cts))
+                {
+                    _rvtConversionCts = null;
+                    IsConvertingOnDemand = false;
+                    ConvertingFileName = null;
+                }
+                cts.Dispose();
+            }
+        }
+
+        private void ClearSceneModels()
+        {
+            if (SceneModels.Count == 0) return;
+
+            foreach (var model in SceneModels)
+            {
+                model.Geometry = null;
+                model.Material = null;
+            }
+            SceneModels.Clear();
+        }
+
+        private void PopulateSceneModels(IReadOnlyList<RawMeshData> rawMeshes)
+        {
+            foreach (var raw in rawMeshes)
+            {
+                var geo = BuildGeometry(raw);
+                var mat = new PhongMaterial
+                {
+                    DiffuseColor = new HelixToolkit.Maths.Color4(raw.R, raw.G, raw.B, raw.A)
+                };
+
+                SceneModels.Add(new MeshGeometryModel3D
+                {
+                    Geometry = geo,
+                    Material = mat
+                });
+            }
         }
 
         private async Task Load3DMeshesAsync(FileItem item)
@@ -652,24 +812,7 @@ namespace ViewLIB.ViewModels
             IsLoading = true;
             StatusMessage = $"Carregando {item.Name}...";
 
-            // Memória Otimização: Forçar liberação dos modelos 3D antigos
-            if (SceneModels.Count > 0)
-            {
-                foreach (var model in SceneModels)
-                {
-                    // Remover referências a geometria nativa SharpDX e materiais
-                    if (model.Geometry != null)
-                    {
-                        // Não há Dispose direto na base class no WPF toolkit com a mesma assinatura, mas remover refs ajuda o GC
-                        model.Geometry = null;
-                    }
-                    model.Material = null;
-                }
-                SceneModels.Clear();
-                // Força a coleta de lixo nas gerações gen 2 (grandes arrays e buffers)
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
+            ClearSceneModels();
 
             try
             {
@@ -698,20 +841,7 @@ namespace ViewLIB.ViewModels
                     return;
                 }
 
-                foreach (var raw in rawMeshes)
-                {
-                    var geo = BuildGeometry(raw);
-                    var mat = new PhongMaterial
-                    {
-                        DiffuseColor = new HelixToolkit.Maths.Color4(raw.R, raw.G, raw.B, raw.A)
-                    };
-
-                    SceneModels.Add(new MeshGeometryModel3D
-                    {
-                        Geometry = geo,
-                        Material = mat
-                    });
-                }
+                PopulateSceneModels(rawMeshes);
 
                 // Geração automática de thumbnail (aguarda a renderização completar) se não existir cache
                 if (!_thumbnailService.HasCachedThumbnail(item.FullPath))
@@ -854,6 +984,7 @@ namespace ViewLIB.ViewModels
         {
             if (string.IsNullOrWhiteSpace(tag) || SelectedFile == null) return;
             _tagsService.AddTag(SelectedFile.FullPath, tag);
+            SelectedFile.Tags = _tagsService.GetTags(SelectedFile.FullPath);
             UpdateSelectedFileTags();
         }
 
@@ -962,7 +1093,17 @@ namespace ViewLIB.ViewModels
         {
             if (SelectedFile == null) return;
 
-            // 1) Tentar obter thumbnail nativa do Windows Shell (IShellItemImageFactory)
+            // 1) Prioriza a miniatura já associada ao FileItem (ex: extraída nativamente de RevitPreview4.0)
+            if (!string.IsNullOrEmpty(SelectedFile.ThumbnailPath) && File.Exists(SelectedFile.ThumbnailPath))
+            {
+                if (TryLoadBitmapFromFile(SelectedFile.ThumbnailPath, out var nativeBitmap))
+                {
+                    PhotoImage = nativeBitmap;
+                    return;
+                }
+            }
+
+            // 2) Tentar obter thumbnail nativa do Windows Shell (IShellItemImageFactory)
             var shellThumb = ViewLIB.Services.WindowsThumbnailProvider.GetThumbnail(SelectedFile.FullPath, 256, 256);
             if (shellThumb != null)
             {
@@ -970,29 +1111,35 @@ namespace ViewLIB.ViewModels
                 return;
             }
 
-            // 2) Fallback: Tentar carregar do cache gerado pelo viewport 3D
+            // 3) Fallback: Tentar carregar do cache gerado pelo viewport 3D
             var cachedPath = _thumbnailService.GetCachedThumbnailPath(SelectedFile.FullPath);
-            if (cachedPath != null)
+            if (cachedPath != null && TryLoadBitmapFromFile(cachedPath, out var cachedBitmap))
             {
-                try
-                {
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.UriSource = new Uri(cachedPath);
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.EndInit();
-                    bitmap.Freeze();
-
-                    PhotoImage = bitmap;
-                }
-                catch
-                {
-                    PhotoImage = null;
-                }
+                PhotoImage = cachedBitmap;
             }
             else
             {
                 PhotoImage = null;
+            }
+        }
+
+        private static bool TryLoadBitmapFromFile(string path, out BitmapImage? bitmap)
+        {
+            try
+            {
+                var img = new BitmapImage();
+                img.BeginInit();
+                img.UriSource = new Uri(path);
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.EndInit();
+                img.Freeze();
+                bitmap = img;
+                return true;
+            }
+            catch
+            {
+                bitmap = null;
+                return false;
             }
         }
 
@@ -1110,6 +1257,10 @@ namespace ViewLIB.ViewModels
 
         private void LoadFolder(string path)
         {
+            _hydrationCts?.Cancel();
+            _hydrationCts?.Dispose();
+            _hydrationCts = new CancellationTokenSource();
+
             RootFolderPath = path;
             AppSettings.SetLastOpenedFolder(path);
             StatusMessage = $"Escaneando {Path.GetFileName(path)}...";
@@ -1158,6 +1309,70 @@ namespace ViewLIB.ViewModels
                     ApplyMetadataToItems(folder.Children);
                 }
             }
+
+            // Hidratação assíncrona nativa de thumbnails e metadados OLE (.rfa / .rvt) sem bloquear a UI (RNF02)
+            var ct = _hydrationCts?.Token ?? CancellationToken.None;
+            _ = _folderScan.HydrateRevitMetadataAsync(
+                items,
+                _revitMetadataService,
+                _tagsService,
+                ApplyExtractedMetadataToItem,
+                ct);
+        }
+
+        private async Task EnsureRevitMetadataLoadedAsync(FileItem fileItem)
+        {
+            if (!fileItem.IsConvertible)
+                return;
+
+            if (!string.IsNullOrEmpty(fileItem.RevitVersion) && !string.IsNullOrEmpty(fileItem.ThumbnailPath))
+                return;
+
+            try
+            {
+                var metadata = await _revitMetadataService.GetOrExtractMetadataAsync(fileItem.FullPath);
+                if (metadata != null)
+                {
+                    foreach (var tag in metadata.SuggestedTags)
+                        _tagsService.AddTag(fileItem.FullPath, tag);
+
+                    ApplyExtractedMetadataToItem(fileItem, metadata);
+                    if (SelectedFile == fileItem)
+                        UpdateSelectedFileTags();
+                }
+            }
+            catch
+            {
+                // Resiliência (RNF03)
+            }
+        }
+
+        private void ApplyExtractedMetadataToItem(FileItem fileItem, RevitFileMetadata metadata)
+        {
+            void Update()
+            {
+                if (!string.IsNullOrEmpty(metadata.ThumbnailCachePath) && File.Exists(metadata.ThumbnailCachePath))
+                    fileItem.ThumbnailPath = metadata.ThumbnailCachePath;
+
+                fileItem.RevitVersion = metadata.RevitVersion;
+                fileItem.RevitCategory = metadata.Category;
+                fileItem.FamilyName = metadata.FamilyName;
+                fileItem.FamilyTypes = metadata.FamilyTypes;
+                fileItem.Tags = _tagsService.GetTags(fileItem.FullPath);
+
+                if (SelectedFile == fileItem)
+                {
+                    UpdateSelectedFileTags();
+                    if (IsPhotoMode && PhotoImage == null && !string.IsNullOrEmpty(fileItem.ThumbnailPath))
+                        LoadPhotoForCurrentFile();
+                }
+            }
+
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
+                Update();
+            else
+                dispatcher.Invoke(Update);
         }
     }
 }

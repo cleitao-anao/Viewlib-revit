@@ -26,6 +26,19 @@ namespace ViewLIB.Services
     /// </summary>
     public class ModelLoaderService
     {
+        private readonly RvtOfflineConverterService _offlineConverter;
+
+        public ModelLoaderService() : this(new RvtOfflineConverterService())
+        {
+        }
+
+        public ModelLoaderService(RvtOfflineConverterService offlineConverter)
+        {
+            _offlineConverter = offlineConverter ?? throw new ArgumentNullException(nameof(offlineConverter));
+        }
+
+        public bool IsOfflineRvtConverterAvailable => _offlineConverter.IsAvailable;
+
         public IReadOnlyList<RawMeshData>? Load(string filePath)
         {
             if (!File.Exists(filePath)) return null;
@@ -49,10 +62,38 @@ namespace ViewLIB.Services
             };
         }
 
+        /// <summary>
+        /// Converte um arquivo <c>.rvt</c> offline via <c>rvt-gltf</c> (se necessário) e carrega a malha resultante.
+        /// </summary>
+        public async Task<(IReadOnlyList<RawMeshData>? Meshes, string? ErrorMessage, bool WasCanceled)> LoadRvtOfflineAsync(
+            string rvtFilePath,
+            CancellationToken cancellationToken = default)
+        {
+            var conversion = await _offlineConverter.ConvertToGlbAsync(rvtFilePath, cancellationToken).ConfigureAwait(false);
+            if (!conversion.Success || string.IsNullOrEmpty(conversion.GlbPath))
+            {
+                return (null, conversion.ErrorMessage, conversion.WasCanceled);
+            }
+
+            var meshes = LoadGltf(conversion.GlbPath);
+            if (meshes == null || meshes.Count == 0)
+            {
+                return (null, "Arquivo GLB gerado não contém geometria válida.", false);
+            }
+
+            return (meshes, null, false);
+        }
+
         public string? GetCachedModelPath(string sourceFilePath)
         {
             if (string.IsNullOrEmpty(sourceFilePath)) return null;
 
+            // 1. Prioriza o cache persistente com validação de data/tamanho do conversor nativo
+            var validNativeCache = _offlineConverter.GetValidCachedGlbPath(sourceFilePath);
+            if (validNativeCache != null)
+                return validNativeCache;
+
+            // 2. Fallback para o cache legado gerado pelo Add-in do Revit
             using (var sha256 = SHA256.Create())
             {
                 var hashBytes = sha256.ComputeHash(Encoding.UTF8.GetBytes(sourceFilePath.ToLowerInvariant()));
@@ -78,18 +119,29 @@ namespace ViewLIB.Services
 
         public void RenameCache(string oldFilePath, string newFilePath)
         {
-            var oldCachePath = GetCachedModelPath(oldFilePath);
-            var newCachePath = GetCachedModelPath(newFilePath);
+            _offlineConverter.RenameCache(oldFilePath, newFilePath);
 
-            if (oldCachePath != null && newCachePath != null && File.Exists(oldCachePath))
+            var oldLegacyPath = GetLegacyCachedModelPath(oldFilePath);
+            var newLegacyPath = GetLegacyCachedModelPath(newFilePath);
+
+            if (oldLegacyPath != null && newLegacyPath != null && File.Exists(oldLegacyPath))
             {
                 try
                 {
-                    if (File.Exists(newCachePath)) File.Delete(newCachePath);
-                    File.Move(oldCachePath, newCachePath);
+                    if (File.Exists(newLegacyPath)) File.Delete(newLegacyPath);
+                    File.Move(oldLegacyPath, newLegacyPath);
                 }
                 catch { }
             }
+        }
+
+        private static string? GetLegacyCachedModelPath(string sourceFilePath)
+        {
+            if (string.IsNullOrEmpty(sourceFilePath)) return null;
+
+            string hash = RevitMetadataService.ComputeFileHash(sourceFilePath);
+            string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ViewLIB", "ModelCache");
+            return Path.Combine(cacheDir, $"{hash}.glb");
         }
 
         private static List<RawMeshData>? LoadGltf(string filePath)
