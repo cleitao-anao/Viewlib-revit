@@ -82,15 +82,21 @@ pub fn convert_rfa_to_glb(input_path: &Path, output_glb_path: &Path) -> Result<u
         extract_material_colors(bytes, &schema, &layouts, &mut colors_by_id);
 
         for p in memchr::memmem::find_iter(bytes, &gelem_tag) {
-            if let Ok(tree) = graphics::read(bytes, p + 2, &layouts)
-                && let Some(shape) = shapes::extract_loose(&tree, &layouts)
-            {
-                let elem_id = extract_root_element_id(&tree, &layouts).unwrap_or_else(|| {
-                    let next = synthetic_id;
-                    synthetic_id = synthetic_id.wrapping_add(1);
-                    next
-                });
-                shapes_by_id.insert(elem_id, shape);
+            if let Ok(tree) = graphics::read(bytes, p + 2, &layouts) {
+                if is_hidden_or_void_gelement(&tree, &layouts) {
+                    continue;
+                }
+                if let Some(shape) = shapes::extract_loose(&tree, &layouts) {
+                    if is_flat_2d_annotation(&shape) {
+                        continue;
+                    }
+                    let elem_id = extract_root_element_id(&tree, &layouts).unwrap_or_else(|| {
+                        let next = synthetic_id;
+                        synthetic_id = synthetic_id.wrapping_add(1);
+                        next
+                    });
+                    shapes_by_id.insert(elem_id, shape);
+                }
             }
         }
     }
@@ -150,6 +156,51 @@ pub fn convert_rfa_to_glb(input_path: &Path, output_glb_path: &Path) -> Result<u
         .map_err(|e| RfaError::Io(format!("Falha ao salvar .glb: {e}")))?;
 
     Ok(all_tris.len())
+}
+
+/// Returns true when the root `GElement` represents a Void form (boolean cutter) or hidden/non-rendering geometry.
+/// In Revit partitions, Void forms and hidden elements carry flag bit `0x40` (64) on `GElement.m_flags`
+/// and/or an inverted empty `m_tightbBox` (`min > max`, ~1e30..-1e30).
+fn is_hidden_or_void_gelement(tree: &graphics::Tree, layouts: &Layouts) -> bool {
+    let Some(root) = tree.objects.values().next() else {
+        return true;
+    };
+
+    if let Some(Value::Int(flags)) = layouts.get(root, "m_flags") {
+        // Bit 0x40 (64): Void / non-rendering cutting geometry
+        if (flags & 0x40) != 0 {
+            return true;
+        }
+    }
+
+    // Check if `m_tightbBox` is inverted (empty box sentinel ~1e30..-1e30)
+    if let Some(Value::Object(_, box_vals)) = layouts.get(root, "m_tightbBox")
+        && box_vals.len() >= 2
+        && let (Some(min_p), Some(max_p)) = (box_vals[0].point(), box_vals[1].point())
+    {
+        if min_p[0] > max_p[0] || min_p[1] > max_p[1] || min_p[2] > max_p[2] {
+            return true;
+        }
+    }
+
+    false
+}
+
+/// Filters out flat 2D regions (masking regions, filled regions, reference planes, 2D control symbols)
+/// whose solid bounding box has zero thickness along an axis and no nested 3D instances.
+fn is_flat_2d_annotation(shape: &Shape) -> bool {
+    if !shape.placed.is_empty() {
+        return false;
+    }
+    let dx = (shape.tight[3] - shape.tight[0]).abs();
+    let dy = (shape.tight[4] - shape.tight[1]).abs();
+    let dz = (shape.tight[5] - shape.tight[2]).abs();
+    // If inverted or completely flat along any axis (< 0.3 mm ≈ 1e-3 ft), it's a 2D planar annotation/masking region
+    if shape.tight[0] > shape.tight[3] || shape.tight[1] > shape.tight[4] || shape.tight[2] > shape.tight[5] {
+        return true;
+    }
+    const FLAT_EPS_FT: f64 = 1e-3;
+    (dx < FLAT_EPS_FT || dy < FLAT_EPS_FT || dz < FLAT_EPS_FT) && shape.triangles.len() <= 64
 }
 
 /// Extracts `m_tag` (the Revit ElementId) from the root `GElement`'s `GInfo` field when available.
